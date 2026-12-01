@@ -1,0 +1,2766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentTeam 中长期记忆与学习知识库重构设计方案</title>
+  <style>
+    :root {
+      --bg: #f4f6f5;
+      --surface: #ffffff;
+      --surface-soft: #f7f9f8;
+      --surface-tint: #eef5f2;
+      --code-bg: #161f1d;
+      --ink: #16231f;
+      --ink-2: #42544e;
+      --ink-3: #6c7f78;
+      --line: #d9e2de;
+      --line-strong: #becbc5;
+
+      --emerald: #0f6b56;
+      --emerald-deep: #0b4f40;
+      --emerald-soft: #e6f4ef;
+      --emerald-border: #9bd2c1;
+
+      --indigo: #4338ca;
+      --indigo-soft: #eef2ff;
+      --indigo-border: #c7d2fe;
+
+      --amber: #b45309;
+      --amber-soft: #fef6e8;
+      --amber-border: #f5cb8b;
+
+      --crimson: #b91c1c;
+      --crimson-soft: #fef2f2;
+      --crimson-border: #f4b6b6;
+
+      --sky: #0369a1;
+      --sky-soft: #f0f9ff;
+      --sky-border: #bae6fd;
+
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 2px 10px rgba(15, 42, 35, 0.04);
+      --shadow-md: 0 10px 28px rgba(15, 42, 35, 0.07);
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Top Navigation */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 255, 255, 0.93);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 11px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: var(--emerald-deep);
+      letter-spacing: -0.01em;
+    }
+    .brand-tag {
+      background: var(--emerald);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .nav-links {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      text-decoration: none;
+      color: var(--ink-2);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 7px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      background: var(--emerald-soft);
+      color: var(--emerald-deep);
+    }
+
+    /* Container */
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 28px 24px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #102f28 0%, #16493d 55%, #1d5d4e 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 36px 38px 34px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 34px;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      right: -80px;
+      top: -90px;
+      width: 360px;
+      height: 360px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(110, 231, 183, 0.16) 0%, rgba(110, 231, 183, 0) 70%);
+      pointer-events: none;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      font-size: clamp(1.6rem, 2.8vw, 2.25rem);
+      line-height: 1.25;
+      margin-bottom: 12px;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      max-width: 880px;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 0.96rem;
+      margin-bottom: 24px;
+    }
+    .hero-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 14px 16px;
+      backdrop-filter: blur(4px);
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.76);
+      margin-bottom: 4px;
+    }
+    .kpi-val {
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+    .kpi-desc {
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.78);
+      line-height: 1.45;
+    }
+
+    /* Sections */
+    section.block {
+      margin-bottom: 42px;
+      scroll-margin-top: 74px;
+    }
+    .sec-head {
+      margin-bottom: 18px;
+    }
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--emerald);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+    .sec-head h2 {
+      font-size: 1.42rem;
+      color: var(--ink);
+      letter-spacing: -0.015em;
+    }
+    .sec-desc {
+      color: var(--ink-2);
+      font-size: 0.92rem;
+      margin-top: 5px;
+      max-width: 900px;
+    }
+
+    /* Common Card & Helpers */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card + .card { margin-top: 16px; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.83em;
+      background: var(--surface-tint);
+      color: var(--emerald-deep);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #d5e6df;
+    }
+    .hero code {
+      background: rgba(255,255,255,0.16);
+      color: #ecfdf5;
+      border-color: rgba(255,255,255,0.24);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill-emerald { background: var(--emerald-soft); color: var(--emerald-deep); border-color: var(--emerald-border); }
+    .pill-indigo { background: var(--indigo-soft); color: var(--indigo); border-color: var(--indigo-border); }
+    .pill-amber { background: var(--amber-soft); color: var(--amber); border-color: var(--amber-border); }
+    .pill-crimson { background: var(--crimson-soft); color: var(--crimson); border-color: var(--crimson-border); }
+    .pill-sky { background: var(--sky-soft); color: var(--sky); border-color: var(--sky-border); }
+
+    /* Paradigm Shift Banner + Chart */
+    .paradigm-grid {
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .contrast-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .contrast-box {
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+    }
+    .contrast-box.bad {
+      border-color: var(--crimson-border);
+      background: #fffafa;
+    }
+    .contrast-box.good {
+      border-color: var(--emerald-border);
+      background: #f5fbf8;
+    }
+    .contrast-box h3 {
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .contrast-box.bad h3 { color: var(--crimson); }
+    .contrast-box.good h3 { color: var(--emerald-deep); }
+    .contrast-box p, .contrast-box li {
+      font-size: 0.87rem;
+      color: var(--ink-2);
+    }
+    .contrast-box ul {
+      margin-top: 6px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chart-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: var(--ink-2);
+    }
+    .slider-group label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .slider-group input[type="range"] {
+      accent-color: var(--emerald);
+      width: 112px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: var(--ink-2);
+      margin-top: 10px;
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .sim-summary {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .sim-metric {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+    }
+    .sim-metric strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      margin-top: 2px;
+    }
+
+    /* OSS Research Cards */
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .filter-btn {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover { background: var(--surface-tint); }
+    .filter-btn.active {
+      background: var(--emerald);
+      color: #fff;
+      border-color: var(--emerald);
+    }
+    .oss-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .oss-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 17px 19px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .oss-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+    }
+    .oss-card.hidden { display: none; }
+    .oss-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .oss-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      color: var(--ink);
+    }
+    .oss-repo {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--ink-3);
+      margin-top: 2px;
+    }
+    .star-badge {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: #fef9c3;
+      color: #854d0e;
+      border: 1px solid #fde047;
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .oss-mech {
+      font-size: 0.85rem;
+      color: var(--ink-2);
+    }
+    .oss-takeaway {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .take-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.81rem;
+      line-height: 1.5;
+    }
+    .take-adopt {
+      background: var(--emerald-soft);
+      color: #134436;
+      border-left: 3px solid var(--emerald);
+    }
+    .take-skip {
+      background: var(--surface-soft);
+      color: var(--ink-2);
+      border-left: 3px solid var(--line-strong);
+    }
+    .take-box b { display: block; font-size: 0.74rem; margin-bottom: 2px; }
+
+    /* SVG Diagram Frames */
+    .diagram-wrap {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .diagram-scroll {
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .diagram-svg {
+      width: 100%;
+      min-width: 980px;
+      height: auto;
+      display: block;
+    }
+    .node-clickable {
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+    .node-clickable:hover {
+      filter: drop-shadow(0 4px 10px rgba(15, 107, 86, 0.2));
+    }
+    .node-clickable.selected rect.node-box {
+      stroke-width: 2.8;
+      stroke: var(--emerald-deep);
+    }
+    .inspector-bar {
+      margin-top: 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 15px 18px;
+      display: grid;
+      grid-template-columns: 245px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .insp-title {
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--emerald-deep);
+    }
+    .insp-tag {
+      display: inline-block;
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 2px 8px;
+      border-radius: 5px;
+      color: var(--ink-2);
+    }
+    .insp-body {
+      font-size: 0.87rem;
+      color: var(--ink-2);
+    }
+    .insp-body ul {
+      margin-top: 6px;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* Memory 6-Slot Anatomy */
+    .anatomy-grid {
+      display: grid;
+      grid-template-columns: 1.24fr 0.96fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .md-frame {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .md-bar {
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--ink-2);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .md-slots {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .md-slot {
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      padding: 11px 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+      background: #fcfefd;
+    }
+    .md-slot.auto-zone { border-left: 4px solid var(--emerald); }
+    .md-slot.ai-zone { border-left: 4px solid var(--indigo); }
+    .md-slot.hybrid-zone { border-left: 4px solid var(--amber); }
+    .md-slot:hover, .md-slot.active {
+      border-color: var(--emerald);
+      background: #f3fbf7;
+      box-shadow: 0 4px 12px rgba(15, 107, 86, 0.08);
+    }
+    .slot-badge {
+      position: absolute;
+      top: 9px;
+      right: 11px;
+    }
+    .md-slot pre {
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+      padding-right: 130px;
+    }
+    .slot-detail {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      position: sticky;
+      top: 76px;
+      box-shadow: var(--shadow-sm);
+    }
+    .slot-detail h3 {
+      font-size: 1.04rem;
+      color: var(--emerald-deep);
+      margin-bottom: 10px;
+    }
+    .slot-meta {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-bottom: 13px;
+    }
+    .slot-detail p, .slot-detail li {
+      font-size: 0.87rem;
+      color: var(--ink-2);
+    }
+    .slot-detail ul {
+      padding-left: 18px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .guard-note {
+      margin-top: 14px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      border-radius: 9px;
+      padding: 11px 13px;
+      font-size: 0.83rem;
+      color: #7c3a06;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--font-sans);
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 8px 15px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--surface-tint); }
+    .tab-btn.active {
+      background: var(--emerald);
+      color: #fff;
+      border-color: var(--emerald);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Code Blocks */
+    .code-panel {
+      background: var(--code-bg);
+      color: #d9ebe4;
+      border-radius: 10px;
+      padding: 16px 18px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.6;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .code-grid {
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 16px;
+    }
+
+    /* Gate Simulator */
+    .gate-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .gate-item {
+      border: 1.5px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 10px;
+      padding: 13px 14px;
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font-sans);
+      transition: all 0.15s ease;
+    }
+    .gate-item:hover { border-color: var(--emerald); background: #fff; }
+    .gate-item.active {
+      border-color: var(--emerald);
+      background: var(--emerald-soft);
+      box-shadow: 0 3px 10px rgba(15, 107, 86, 0.1);
+    }
+    .gate-item strong {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .gate-item span {
+      font-size: 0.79rem;
+      color: var(--ink-2);
+      display: block;
+    }
+    .gate-verdict {
+      border-radius: 11px;
+      padding: 16px 18px;
+      border: 1.5px solid var(--line);
+      background: #fff;
+    }
+    .gate-verdict.pass {
+      border-color: var(--emerald-border);
+      background: #f3fbf7;
+    }
+    .gate-verdict.reject {
+      border-color: var(--crimson-border);
+      background: #fff8f8;
+    }
+    .gate-verdict h4 {
+      font-size: 0.98rem;
+      margin-bottom: 6px;
+    }
+    .gate-verdict.pass h4 { color: var(--emerald-deep); }
+    .gate-verdict.reject h4 { color: var(--crimson); }
+    .gate-checks {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 8px 0;
+    }
+
+    /* Split AI vs Script */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .role-panel {
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+    }
+    .role-panel.llm { border-color: var(--indigo-border); background: #fbfcff; }
+    .role-panel.script { border-color: var(--emerald-border); background: #f6fcf9; }
+    .role-panel h3 {
+      font-size: 1.02rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .role-panel.llm h3 { color: var(--indigo); }
+    .role-panel.script h3 { color: var(--emerald-deep); }
+    .check-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .check-list li {
+      font-size: 0.86rem;
+      color: var(--ink-2);
+      padding-left: 20px;
+      position: relative;
+    }
+    .check-list li::before {
+      position: absolute;
+      left: 0;
+      top: 0;
+      font-weight: 800;
+    }
+    .role-panel.llm .check-list li::before { content: "✦"; color: var(--indigo); }
+    .role-panel.script .check-list li::before { content: "✓"; color: var(--emerald); }
+
+    /* CLI Commands */
+    .cmd-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .cmd-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .cmd-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .cmd-name {
+      font-family: var(--font-mono);
+      font-size: 0.94rem;
+      font-weight: 800;
+      color: var(--emerald-deep);
+    }
+    .cmd-desc {
+      font-size: 0.84rem;
+      color: var(--ink-2);
+    }
+    .cmd-io {
+      background: var(--code-bg);
+      color: #d6eae2;
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .guard-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .guard-chip {
+      font-size: 0.73rem;
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    /* Tables */
+    .data-table-wrap {
+      overflow-x: auto;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .data-table th, .data-table td {
+      text-align: left;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    .data-table th {
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+    .data-table tr:last-child td { border-bottom: none; }
+    .txt-win { color: var(--emerald-deep); font-weight: 700; }
+    .txt-bad { color: var(--crimson); font-weight: 600; }
+    .txt-warn { color: var(--amber); font-weight: 600; }
+
+    /* Roadmap */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .phase {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 17px 18px;
+      border-top: 4px solid var(--emerald);
+    }
+    .phase.p2 { border-top-color: var(--indigo); }
+    .phase.p3 { border-top-color: var(--amber); }
+    .phase.p4 { border-top-color: var(--sky); }
+    .phase h3 {
+      font-size: 0.94rem;
+      margin-bottom: 9px;
+      color: var(--ink);
+    }
+    .phase ul {
+      padding-left: 17px;
+      font-size: 0.83rem;
+      color: var(--ink-2);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    footer {
+      margin-top: 46px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+      color: var(--ink-3);
+      font-size: 0.81rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    @media (max-width: 1024px) {
+      .hero-kpis, .paradigm-grid, .oss-grid, .anatomy-grid, .code-grid, .split-grid, .cmd-grid, .roadmap-grid {
+        grid-template-columns: 1fr;
+      }
+      .gate-grid { grid-template-columns: 1fr; }
+      .inspector-bar { grid-template-columns: 1fr; }
+      .oss-takeaway { grid-template-columns: 1fr; }
+      .sim-summary { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>AgentTeam Memory 3.0</span>
+        <span class="brand-tag">重构设计蓝图 · 仅设计未改码</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#paradigm">0. 范式跃迁</a>
+        <a href="#research">1. 开源调研</a>
+        <a href="#architecture">2. 三层架构</a>
+        <a href="#memory-spec">3. Memory 规范</a>
+        <a href="#library-spec">4. 学习知识库</a>
+        <a href="#scripts">5. 脚本防错引擎</a>
+        <a href="#skills-impact">6. 全链路技能联动</a>
+        <a href="#roadmap">7. 对比与落地</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-eyebrow">Bounded Working State + Beginner-Friendly Compiled Wiki · 零外部依赖 Python 标准库实现</div>
+      <h1>AgentTeam 中长期记忆与学习知识库重构方案</h1>
+      <p class="hero-sub">
+        彻底告别“逐条追加、不断膨胀”导致的注意力溃散陷阱：将 <code>Memory.md</code> 重塑为<strong>恒定体积（≤ 6.5 KB）的 6 槽位工作态 RAM</strong>（客观进度由脚本自动同步，语义决定通过槽位 CRUD 原地演进）；
+        同时将 <code>Obsidian Library</code> 收敛为<strong>严进严出、面向人类初学者的精炼系统设计与可复用方案学习库</strong>，并打通全套技能的确定性防错脚本闭环。
+      </p>
+      <div class="hero-kpis">
+        <div class="kpi">
+          <div class="kpi-label">Memory.md 体积模型</div>
+          <div class="kpi-val">恒定 O(1) · ≤ 6.5 KB</div>
+          <div class="kpi-desc">6 固定槽位 + 硬配额拦截，4 人会议全员记忆仅 ~7.5k Tokens</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">客观事实防幻觉</div>
+          <div class="kpi-val">Zone A 100% 脚本同步</div>
+          <div class="kpi-desc">版本、需求进度与文档索引直取磁盘真值，AI 零手抄</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Obsidian 学习库定位</div>
+          <div class="kpi-val">三问门禁 · 仅收设计/方案</div>
+          <div class="kpi-desc">面向初学者，自动编译 <code>00-项目学习导航.md</code> 路线图</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">技能与脚本收敛</div>
+          <div class="kpi-val">保持 14 技能 + 8 子命令</div>
+          <div class="kpi-desc">无需拆分压缩技能；IR 编译 + 乐观锁 + 链接体检全防错</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 0: Paradigm Shift -->
+    <section id="paradigm" class="block">
+      <div class="sec-head">
+        <div class="sec-num">00 / Paradigm Shift · Why Append-Only Fails</div>
+        <h2>核心范式跃迁：为什么抛弃“追加+压缩流水账”转向“有界状态机”</h2>
+        <p class="sec-desc">
+          先前被否决的<a href="01-memory-system-design.html">设计初稿</a>采用“追加日志 + 延迟压缩”。
+          在多轮开发与多角色会议中，这种模式会持续稀释模型注意力，且与 AgentTeam 现有的结构化任务/会议记录严重重复。
+        </p>
+      </div>
+
+      <div class="paradigm-grid">
+        <div class="contrast-stack">
+          <div class="contrast-box bad">
+            <h3><span>❌ 被否决范式：追加膨胀 + 事后压缩</span><span class="pill pill-crimson">注意力溃散源</span></h3>
+            <ul>
+              <li><b>读时重放成本高</b>：第 3 条写阻塞、第 8 条解决、第 15 条推翻方案，Agent 每次开工必须通读重放才能猜出“现在到底是什么状态”。</li>
+              <li><b>体积随迭代锯齿攀升</b>：即便旧版本压缩到 5 KB/版，迭代 6 个版本后仍高达 30–50 KB；4 人开会直接吞掉数万无效 Token。</li>
+              <li><b>重复造轮子</b>：AgentTeam 的 <code>workspace/*/*.md</code>、<code>public/meetings/</code> 和 <code>git log</code> 已经是完整的时序审计日志，无需在 Memory 里再记一遍流水账。</li>
+              <li><b>知识库无门禁</b>：<code>at-work</code> 每轮强制评估知识库，诱导 AI 把零碎 Bugfix 与过程进度灌进 Obsidian，破坏初学者阅读体验。</li>
+            </ul>
+          </div>
+
+          <div class="contrast-box good">
+            <h3><span>✅ 本次重构范式：有界工作态 RAM + 编译型学习库</span><span class="pill pill-emerald">恒定高信噪比</span></h3>
+            <ul>
+              <li><b>Memory.md = 永远只有“当下生效态”</b>：采用 Mem0 / Letta / Hermes 思路，每条决定与风险用 <code>ADD / UPDATE / RETIRE / RESOLVE</code> 原地演进，已解决事项立刻退出 RAM（历史留存于 Git）。</li>
+              <li><b>机器事实与语义决策彻底解耦</b>：版本、活跃需求清单、知识库索引由 Python 脚本直接编译，AI 只需以小块 JSON Patch 维护焦点、决定与风险。</li>
+              <li><b>无需单独的“压缩技能”</b>：因为记忆从不膨胀，从根源消灭了 <code>at-compact-memory</code> 的复杂度与误删风险。</li>
+              <li><b>Obsidian = 初学者精炼教材</b>：改为“候选登记 → 验收/里程碑门禁晋升”，只沉淀完整系统设计与可复用方案，脚本自动生成项目级学习路线图。</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="chart-controls">
+            <div>
+              <h3 style="font-size:0.98rem; color:var(--ink);">交互模拟：不同记忆范式的上下文膨胀与会议 Token 开销</h3>
+              <p style="font-size:0.81rem; color:var(--ink-3);">拖动迭代轮次与参会角色数，直观对比三种设计在长周期项目中的上下文负荷</p>
+            </div>
+            <div class="slider-group">
+              <label>迭代轮次 <strong id="iterVal" style="color:var(--emerald-deep);">36</strong> 轮
+                <input id="iterSlider" type="range" min="10" max="60" value="36" />
+              </label>
+              <label>参会角色 <strong id="roleVal" style="color:var(--emerald-deep);">4</strong> 人
+                <input id="roleSlider" type="range" min="1" max="8" value="4" />
+              </label>
+            </div>
+          </div>
+
+          <svg id="growthChart" viewBox="0 0 640 245" width="100%" height="auto" aria-label="记忆体积演化曲线图"></svg>
+
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:#dc2626;"></i>自由追加 / 100KB 阈值（持续膨胀，严重溃散）</span>
+            <span><i class="legend-dot" style="background:#d97706;"></i>已否决方案（28KB 触发 + 5KB/版残留，阶梯爬升）</span>
+            <span><i class="legend-dot" style="background:#0f6b56;"></i>本次方案：6槽位有界状态机（恒定 ≤ 6.5 KB）</span>
+          </div>
+
+          <div class="sim-summary" id="simSummary"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 1: Open-Source Benchmark Research -->
+    <section id="research" class="block">
+      <div class="sec-head">
+        <div class="sec-num">01 / Open-Source Research · High-Star &amp; Lightweight Benchmarks</div>
+        <h2>高星轻量级开源 Agent 记忆项目调研与设计取舍</h2>
+        <p class="sec-desc">
+          调研当前社区关注度最高、且强调轻量可落地的 8 个开源项目与工程范式，精确提取可融入 AgentTeam 零依赖 Python 体系的核心机制，同时拒绝引入重型向量库或守护进程。
+        </p>
+      </div>
+
+      <div class="filter-bar">
+        <button class="filter-btn active" data-filter="all">全部项目 (8)</button>
+        <button class="filter-btn" data-filter="bounded">防膨胀 / 注意力聚焦</button>
+        <button class="filter-btn" data-filter="deterministic">结构化 / 脚本防错</button>
+        <button class="filter-btn" data-filter="wiki">Obsidian / 人类可读知识库</button>
+      </div>
+
+      <div class="oss-grid" id="ossGrid">
+        <article class="oss-card" data-cats="bounded wiki">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">OpenClaw</div>
+              <div class="oss-repo">openclaw/openclaw · 本地优先双层 Markdown</div>
+            </div>
+            <span class="star-badge">★ ~395k</span>
+          </div>
+          <div class="oss-mech">
+            明确区分<strong>常驻精炼记忆（<code>MEMORY.md</code>，每次启动直接载入）</strong>与<strong>每日原始日志（<code>memory/YYYY-MM-DD.md</code>，按需检索）</strong>，坚持纯文本 Markdown + Git 可审计作为唯一事实源。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b><code>Memory.md</code> 只装常驻精炼当下态，绝不充当流水日记；流水历史交还给 AgentTeam 既有的任务/会议/Git 档案。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>后台 Dreaming 守护线程与本地 SQLite 向量混合检索，避免引入常驻服务与额外依赖。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="bounded deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Hermes Agent</div>
+              <div class="oss-repo">NousResearch/hermes-agent · 硬字符配额有界记忆</div>
+            </div>
+            <span class="star-badge">★ ~266k</span>
+          </div>
+          <div class="oss-mech">
+            为保证 Prompt 稳定性与低延迟，对常驻 <code>MEMORY.md</code> 施加<strong>代码级硬字符上限（~2,200–3,575 字符）</strong>；工具层提供 <code>add/replace/remove</code>，超限直接拒绝写入并要求替换旧项。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b>废除“软目标告警”，改为脚本层<strong>硬容量闸门（≤ 6.5 KB + 分槽位条数硬限）</strong>，满额强制先淘汰/合并再写入。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>外接云端/向量记忆插件（如 Mem0 Cloud / LanceDB）来扩展无限回忆。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="bounded">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Claude-Mem</div>
+              <div class="oss-repo">thedotmack/claude-mem · 渐进式披露（Progressive Disclosure）</div>
+            </div>
+            <span class="star-badge">★ ~119k</span>
+          </div>
+          <div class="oss-mech">
+            会话启动时只注入极轻量的<strong>索引与一句话结论</strong>，仅在任务确实涉及某主题时再按需拉取完整上下文，显著降低首轮 Token 噪音。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b><code>Memory.md</code> 中只保留需求编号、会议路径与 Obsidian 文档一句话索引，绝不内嵌长篇实现细节。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>Hook 劫持每次工具调用并异步跑后台 AI 压缩 Worker 的重运行时架构。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="bounded deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Cline Memory Bank</div>
+              <div class="oss-repo">cline/cline · 固定语义结构 + 原地状态覆写</div>
+            </div>
+            <span class="star-badge">★ ~70k</span>
+          </div>
+          <div class="oss-mech">
+            将项目记忆拆为固定语义板块（<code>activeContext</code> / <code>progress</code> / <code>systemPatterns</code>），每次交接<strong>原地更新当前态</strong>而非无限追加，使新会话始终获得清晰心智模型。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b>固定 6 槽位结构 + <code>当前工作焦点与交接现场</code> 原地覆写机制，开机 3 秒即可恢复现场。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>依赖纯 Prompt 规则维护 6 个松散文件（易格式漂移），改由单文件编译 + Python 校验兜底。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="bounded deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Mem0</div>
+              <div class="oss-repo">mem0ai/mem0 · 语义对账（ADD / UPDATE / DELETE / NOOP）</div>
+            </div>
+            <span class="star-badge">★ ~69k</span>
+          </div>
+          <div class="oss-mech">
+            拒绝盲目追加：任何新事实进入记忆前必须与既有事实对账，显式落为 <strong>新增 / 原地更新 / 淘汰删除 / 无变更</strong> 四种原语，从机制上消除新旧记忆自相矛盾。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b>将 <code>memory-patch</code> 设计为带稳定 ID（<code>D01 / R01</code>）的 <code>upsert / retire / resolve</code> 语义补丁，彻底告别整篇重写。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>向量数据库 + 图数据库 + 关系库三引擎混合底座。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Beads (bd)</div>
+              <div class="oss-repo">gastownhall/beads · 机器管理事实状态，消除 Markdown 漂移</div>
+            </div>
+            <span class="star-badge">★ ~29k</span>
+          </div>
+          <div class="oss-mech">
+            指出 AI 手动维护 Markdown 任务清单与状态极易遗忘或幻觉，主张<strong>任务状态、编号与依赖关系必须由确定性程序从结构化数据源直接推导</strong>。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b><code>Memory.md</code> 上半区（Zone A：版本态势、活跃需求表、已沉淀索引）100% 由 Python 从 <code>AT.json</code>/<code>workspace</code>/Vault 自动同步。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>引入 Dolt SQL 数据库；直接复用 AgentTeam 现有的 Markdown+JSON 任务与本地 Git 体系。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="bounded deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Letta (原 MemGPT)</div>
+              <div class="oss-repo">letta-ai/letta · OS 分级内存（Core Blocks RAM vs Archival Disk）</div>
+            </div>
+            <span class="star-badge">★ ~25.6k</span>
+          </div>
+          <div class="oss-mech">
+            类比操作系统内存分页：<strong>Core Memory Blocks（RAM）</strong>按固定分区设字符上限并支持局部替换；超容量深度资料下沉到 <strong>Archival Storage（Disk）</strong> 按需检索。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b>确立 AgentTeam 三层认知分层：<code>Memory.md</code>=RAM 槽位、<code>workspace/meetings/git</code>=冷审计盘、<code>Obsidian</code>=人类/Agent 共用精炼教材。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>重量级 Stateful Agent Runtime 与独立后端服务。</div>
+          </div>
+        </article>
+
+        <article class="oss-card" data-cats="wiki deterministic">
+          <div class="oss-top">
+            <div>
+              <div class="oss-name">Basic Memory &amp; Karpathy LLM Wiki / Claude Code 200-Line</div>
+              <div class="oss-repo">basicmachines-co/basic-memory (★~4.5k) · 编译型 Obsidian 知识库 + 200行上限</div>
+            </div>
+            <span class="star-badge">★ 最佳实践</span>
+          </div>
+          <div class="oss-mech">
+            ① Claude Code 强制根 <code>MEMORY.md</code> 200 行上限，充当路由索引；② Basic Memory 与 Karpathy LLM Wiki 将开发知识编译为带 <strong>YAML Frontmatter + <code>[[双链]]</code> + MOC 导航页 + 自动断链体检</strong> 的人类友好 Obsidian Wiki。
+          </div>
+          <div class="oss-takeaway">
+            <div class="take-box take-adopt"><b>✓ 我们吸收</b>重构 <code>$at-manage-library</code>：固定初学者模板 + Frontmatter 校验 + 自动编译 <code>00-项目学习导航.md</code> + <code>library-lint</code> 断链/过期代码路径体检。</div>
+            <div class="take-box take-skip"><b>✕ 我们舍弃</b>强制部署 MCP Server 与本地语义嵌入模型，保持标准库零依赖 CLI。</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Section 2: Master Architecture Diagram -->
+    <section id="architecture" class="block">
+      <div class="sec-head">
+        <div class="sec-num">02 / Three-Tier Cognitive Architecture</div>
+        <h2>重构总体架构图：三层认知存储 × 确定性脚本引擎 × 技能闭环</h2>
+        <p class="sec-desc">
+          明确划分 <strong>L1 工作态 RAM（给 Agent 秒懂现状）</strong>、<strong>L2 客观审计冷层（复用现有系统，零冗余）</strong>、<strong>L3 初学者学习库（给人类精炼学习 + Agent 按需查阅）</strong>。
+          <strong>点击图中任意模块</strong>可在下方查看详细职责与数据契约。
+        </p>
+      </div>
+
+      <div class="diagram-wrap">
+        <div class="diagram-scroll">
+          <svg class="diagram-svg" viewBox="0 0 1180 650" xmlns="http://www.w3.org/2000/svg" aria-label="AgentTeam 记忆与知识库重构总体架构图">
+            <defs>
+              <marker id="mEm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+              <marker id="mIn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#4338ca"/></marker>
+              <marker id="mAm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b45309"/></marker>
+              <marker id="mSl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#64748b"/></marker>
+            </defs>
+
+            <!-- Band 1: Upstream Skills -->
+            <rect x="14" y="12" width="1152" height="106" rx="14" fill="#f3f7fb" stroke="#cbdbe9" stroke-dasharray="5 4"/>
+            <text x="30" y="34" fill="#0369a1" font-size="12" font-weight="800">LAYER 1 · 上游协作技能（按场景触发记忆同步、语义更新或里程碑知识晋升）</text>
+
+            <g class="node-clickable" data-node="up-work">
+              <rect class="node-box" x="32" y="48" width="212" height="54" rx="10" fill="#fff" stroke="#7dd3fc" stroke-width="1.6"/>
+              <text x="138" y="70" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="800">$at-work</text>
+              <text x="138" y="89" text-anchor="middle" fill="#475569" font-size="11">收尾必调 Memory · 取消每轮强刷库</text>
+            </g>
+            <g class="node-clickable" data-node="up-discuss">
+              <rect class="node-box" x="262" y="48" width="214" height="54" rx="10" fill="#fff" stroke="#7dd3fc" stroke-width="1.6"/>
+              <text x="369" y="70" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="800">$at-team-discuss</text>
+              <text x="369" y="89" text-anchor="middle" fill="#475569" font-size="11">会前自动同步 · 会后写入决定/依赖</text>
+            </g>
+            <g class="node-clickable" data-node="up-review">
+              <rect class="node-box" x="494" y="48" width="214" height="54" rx="10" fill="#fff" stroke="#7dd3fc" stroke-width="1.6"/>
+              <text x="601" y="70" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="800">$at-review-work</text>
+              <text x="601" y="89" text-anchor="middle" fill="#475569" font-size="11">验收通过触发核心设计入库评估</text>
+            </g>
+            <g class="node-clickable" data-node="up-publish">
+              <rect class="node-box" x="726" y="48" width="204" height="54" rx="10" fill="#fff" stroke="#7dd3fc" stroke-width="1.6"/>
+              <text x="828" y="70" text-anchor="middle" fill="#0c4a6e" font-size="13" font-weight="800">$at-publish</text>
+              <text x="828" y="89" text-anchor="middle" fill="#475569" font-size="11">版本封版打 Git Tag + 知识库体检</text>
+            </g>
+            <g class="node-clickable" data-node="up-auto">
+              <rect class="node-box" x="948" y="48" width="200" height="54" rx="10" fill="#e6f4ef" stroke="#0f6b56" stroke-width="1.6"/>
+              <text x="1048" y="70" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">Workspace / Version</text>
+              <text x="1048" y="89" text-anchor="middle" fill="#0f6b56" font-size="11">状态变动零 AI 自动同步 Zone A</text>
+            </g>
+
+            <!-- Band 2: Two Core Skills -->
+            <rect x="14" y="136" width="1152" height="128" rx="14" fill="#f5f6ff" stroke="#c7d2fe" stroke-dasharray="5 4"/>
+            <text x="30" y="158" fill="#4338ca" font-size="12" font-weight="800">LAYER 2 · 双核心语义编排技能（保持精简 2 技能，职责边界绝对清晰，不新增压缩技能）</text>
+
+            <g class="node-clickable selected" data-node="skill-memory">
+              <rect class="node-box" x="34" y="172" width="516" height="78" rx="12" fill="#fff" stroke="#4f46e5" stroke-width="2"/>
+              <text x="292" y="196" text-anchor="middle" fill="#3730a3" font-size="15" font-weight="800">$at-manage-memory（角色有界工作态管理）</text>
+              <text x="292" y="216" text-anchor="middle" fill="#475569" font-size="12">只管理 Zone B 语义槽位：焦点覆写 · 决定增改退 · 风险增改消 · 登记待沉淀候选</text>
+              <text x="292" y="236" text-anchor="middle" fill="#4f46e5" font-size="11">绝不手写整篇 Markdown · 绝不重复抄录任务表 · 满额先清理再新增</text>
+            </g>
+
+            <g class="node-clickable" data-node="skill-library">
+              <rect class="node-box" x="628" y="172" width="518" height="78" rx="12" fill="#fff" stroke="#d97706" stroke-width="2"/>
+              <text x="887" y="196" text-anchor="middle" fill="#92400e" font-size="15" font-weight="800">$at-manage-library（初学者友好学习库编撰）</text>
+              <text x="887" y="216" text-anchor="middle" fill="#475569" font-size="12">查重探针 → 三问准入门禁 → 仅收「完整系统设计」与「可复用方案」</text>
+              <text x="887" y="236" text-anchor="middle" fill="#b45309" font-size="11">拒绝琐碎日志/Bugfix · 同主题优先原地演进 · 输出初学者 5 分钟可读精炼文档</text>
+            </g>
+
+            <!-- Candidate handoff arrow between skills -->
+            <path d="M 550 211 L 626 211" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#mAm)"/>
+            <rect x="556" y="191" width="64" height="17" rx="4" fill="#fef6e8" stroke="#f5cb8b"/>
+            <text x="588" y="203" text-anchor="middle" fill="#92400e" font-size="10" font-weight="700">候选晋升</text>
+
+            <!-- Band 3: Deterministic Python Script Engine -->
+            <rect x="14" y="282" width="1152" height="148" rx="14" fill="#eef8f4" stroke="#9bd2c1" stroke-dasharray="5 4"/>
+            <text x="30" y="304" fill="#0b4f40" font-size="12" font-weight="800">LAYER 3 · 确定性 Python 脚本引擎（skills/at-init-team/scripts/ · 零外部依赖，代码级硬闸门防错）</text>
+
+            <g class="node-clickable" data-node="eng-memory">
+              <rect class="node-box" x="34" y="318" width="516" height="98" rx="12" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="292" y="340" text-anchor="middle" fill="#0b4f40" font-size="14" font-weight="800" font-family="monospace">memory.py（4 子命令 + IR 编译器）</text>
+              <rect x="50" y="352" width="112" height="24" rx="5" fill="#e6f4ef" stroke="#9bd2c1"/><text x="106" y="368" text-anchor="middle" fill="#0b4f40" font-size="11" font-family="monospace" font-weight="700">memory-read</text>
+              <rect x="172" y="352" width="112" height="24" rx="5" fill="#e6f4ef" stroke="#9bd2c1"/><text x="228" y="368" text-anchor="middle" fill="#0b4f40" font-size="11" font-family="monospace" font-weight="700">memory-sync</text>
+              <rect x="294" y="352" width="116" height="24" rx="5" fill="#e6f4ef" stroke="#9bd2c1"/><text x="352" y="368" text-anchor="middle" fill="#0b4f40" font-size="11" font-family="monospace" font-weight="700">memory-patch</text>
+              <rect x="420" y="352" width="116" height="24" rx="5" fill="#e6f4ef" stroke="#9bd2c1"/><text x="478" y="368" text-anchor="middle" fill="#0b4f40" font-size="11" font-family="monospace" font-weight="700">memory-history</text>
+              <text x="292" y="399" text-anchor="middle" fill="#42544e" font-size="11">硬限 ≤6.5KB &amp; 槽位配额 · 自动算 Zone A · 校验引用 ID · 人工编辑冲突保护 · 自动 Git 提交</text>
+            </g>
+
+            <g class="node-clickable" data-node="eng-library">
+              <rect class="node-box" x="628" y="318" width="518" height="98" rx="12" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="887" y="340" text-anchor="middle" fill="#0b4f40" font-size="14" font-weight="800" font-family="monospace">library.py（4 子命令 + MOC 编译器 + Linter）</text>
+              <rect x="644" y="352" width="116" height="24" rx="5" fill="#fef6e8" stroke="#f5cb8b"/><text x="702" y="368" text-anchor="middle" fill="#92400e" font-size="11" font-family="monospace" font-weight="700">library-index</text>
+              <rect x="770" y="352" width="112" height="24" rx="5" fill="#fef6e8" stroke="#f5cb8b"/><text x="826" y="368" text-anchor="middle" fill="#92400e" font-size="11" font-family="monospace" font-weight="700">library-read</text>
+              <rect x="892" y="352" width="122" height="24" rx="5" fill="#fef6e8" stroke="#f5cb8b"/><text x="953" y="368" text-anchor="middle" fill="#92400e" font-size="11" font-family="monospace" font-weight="700">library-upsert</text>
+              <rect x="1024" y="352" width="108" height="24" rx="5" fill="#fef6e8" stroke="#f5cb8b"/><text x="1078" y="368" text-anchor="middle" fill="#92400e" font-size="11" font-family="monospace" font-weight="700">library-lint</text>
+              <text x="887" y="399" text-anchor="middle" fill="#42544e" font-size="11">准入凭证硬检 · 初学者模板编译 · 标题查重 · 500B~12KB控幅 · 重建 00-项目学习导航.md · 断链/代码锚点体检</text>
+            </g>
+
+            <!-- Engine cross sync -->
+            <path d="M 628 386 L 552 386" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#mEm)"/>
+            <text x="590" y="378" text-anchor="middle" fill="#0b4f40" font-size="10" font-weight="700">同步索引</text>
+
+            <!-- Band 4: Three-Tier Storage -->
+            <rect x="14" y="450" width="1152" height="186" rx="14" fill="#f7f9f8" stroke="#ced9d4" stroke-dasharray="5 4"/>
+            <text x="30" y="472" fill="#334155" font-size="12" font-weight="800">LAYER 4 · 三层持久化存储与消费视图（各司其职，零重复搬运）</text>
+
+            <g class="node-clickable" data-node="tier-l1">
+              <rect class="node-box" x="34" y="488" width="356" height="128" rx="12" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+              <rect x="34" y="488" width="356" height="28" rx="10" fill="#e6f4ef"/>
+              <text x="212" y="507" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">L1 · 工作态 RAM（Agent 每次启动必读）</text>
+              <text x="50" y="536" fill="#16231f" font-size="12" font-weight="700" font-family="monospace">AT_&lt;角色&gt;/Memory.md</text>
+              <text x="50" y="554" fill="#42544e" font-size="11">纯标准 Markdown（≤ 6.5 KB）· 看板原生渲染</text>
+              <text x="50" y="576" fill="#16231f" font-size="12" font-weight="700" font-family="monospace">AT_&lt;角色&gt;/.memory-state.json</text>
+              <text x="50" y="594" fill="#0f6b56" font-size="11">结构化状态 IR · 与 Memory.md 同 Commit 提交</text>
+            </g>
+
+            <g class="node-clickable" data-node="tier-l2">
+              <rect class="node-box" x="412" y="488" width="356" height="128" rx="12" fill="#fff" stroke="#64748b" stroke-width="1.6"/>
+              <rect x="412" y="488" width="356" height="28" rx="10" fill="#f1f5f9"/>
+              <text x="590" y="507" text-anchor="middle" fill="#334155" font-size="12.5" font-weight="800">L2 · 客观事实与冷审计层（按需查阅，零噪音）</text>
+              <text x="428" y="536" fill="#16231f" font-size="11.5" font-weight="700">• AT.json（current_version + version_goals）</text>
+              <text x="428" y="556" fill="#16231f" font-size="11.5" font-weight="700">• workspace/*/*.md（需求规格与状态事件流）</text>
+              <text x="428" y="576" fill="#16231f" font-size="11.5" font-weight="700">• public/meetings/*.md（完整多轮会议纪要）</text>
+              <text x="428" y="596" fill="#475569" font-size="11">• 角色 Git Log &amp; memory/vX.Y 里程碑 Tag</text>
+            </g>
+
+            <g class="node-clickable" data-node="tier-l3">
+              <rect class="node-box" x="790" y="488" width="356" height="128" rx="12" fill="#fff" stroke="#d97706" stroke-width="1.8"/>
+              <rect x="790" y="488" width="356" height="28" rx="10" fill="#fef6e8"/>
+              <text x="968" y="507" text-anchor="middle" fill="#92400e" font-size="12.5" font-weight="800">L3 · 初学者学习库（Obsidian Vault）</text>
+              <text x="806" y="536" fill="#16231f" font-size="11.5" font-weight="700" font-family="monospace">&lt;Vault&gt;/&lt;项目&gt;/00-项目学习导航.md</text>
+              <text x="806" y="554" fill="#b45309" font-size="11">脚本自动编译：按「入门→进阶」组织全队设计</text>
+              <text x="806" y="576" fill="#16231f" font-size="11.5" font-weight="700" font-family="monospace">.../AT_&lt;角色&gt;/{系统设计,可复用方案}/</text>
+              <text x="806" y="594" fill="#42544e" font-size="11">YAML Frontmatter + 取舍表 + 代码锚点 + [[双链]]</text>
+            </g>
+
+            <!-- Connectors L1 -> L2 -->
+            <path d="M 138 102 L 138 170" fill="none" stroke="#4338ca" stroke-width="1.7" marker-end="url(#mIn)"/>
+            <path d="M 369 102 L 369 170" fill="none" stroke="#4338ca" stroke-width="1.7" marker-end="url(#mIn)"/>
+            <path d="M 601 102 L 601 124 L 460 124 L 460 170" fill="none" stroke="#4338ca" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#mIn)"/>
+            <path d="M 601 102 L 601 124 L 740 124 L 740 170" fill="none" stroke="#b45309" stroke-width="1.7" marker-end="url(#mAm)"/>
+            <path d="M 828 102 L 828 170" fill="none" stroke="#b45309" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#mAm)"/>
+            <path d="M 1048 102 L 1048 128 L 1160 128 L 1160 272 L 228 272 L 228 316" fill="none" stroke="#0f6b56" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mEm)"/>
+
+            <!-- Connectors L2 -> L3 -->
+            <path d="M 292 250 L 292 316" fill="none" stroke="#0f6b56" stroke-width="2" marker-end="url(#mEm)"/>
+            <path d="M 887 250 L 887 316" fill="none" stroke="#0f6b56" stroke-width="2" marker-end="url(#mEm)"/>
+
+            <!-- Connectors L3 -> L4 -->
+            <path d="M 212 416 L 212 486" fill="none" stroke="#0f6b56" stroke-width="2" marker-end="url(#mEm)"/>
+            <path d="M 465 486 L 465 418" fill="none" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mSl)"/>
+            <text x="512" y="444" text-anchor="middle" fill="#475569" font-size="10.5">只读拉取真值 / 查历史</text>
+            <path d="M 968 416 L 968 486" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#mAm)"/>
+            <path d="M 768 552 L 790 552" fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 3"/>
+          </svg>
+        </div>
+
+        <div class="inspector-bar">
+          <div>
+            <div class="insp-title" id="archTitle">$at-manage-memory（角色有界工作态管理）</div>
+            <span class="insp-tag" id="archTag">Layer 2 · Core Skill</span>
+          </div>
+          <div class="insp-body" id="archBody">
+            聚焦维护角色 <code>Memory.md</code> 的 <strong>Zone B 语义槽位</strong>，确保任何新会话在 3 秒内掌握角色当前工作现场与有效约束。
+            <ul>
+              <li>第一步永远先调 <code>memory-read</code>：获取脚本实时计算的 Zone A、现有 Zone B 槽位、剩余配额与<strong>过期引用提示</strong>。</li>
+              <li>仅提交增量 JSON Patch（<code>memory-patch</code>）：覆写当前焦点、增/改/退役决定、增/改/消除风险、登记待沉淀候选。</li>
+              <li>内容无实质变化时直接 <code>NOOP</code> 结束，不制造无意义提交；若槽位已满，必须先淘汰或合并旧项。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Memory.md Strict 6-Slot Specification -->
+    <section id="memory-spec" class="block">
+      <div class="sec-head">
+        <div class="sec-num">03 / Memory.md Rigorous File Structure</div>
+        <h2>Memory.md 严谨结构设计：6 固定槽位 + 双区权属 + IR 编译</h2>
+        <p class="sec-desc">
+          彻底解决原 <code>Memory.md</code>“无结构、乱记录、易膨胀、易幻觉”的痛点。全文采用 100% 纯标准 Markdown（完美兼容看板 <code>MarkdownIt({ html: false })</code>），
+          分为<strong>绿色·脚本自动同步区</strong>与<strong>紫色·AI 槽位 CRUD 区</strong>。<strong>点击左侧任意槽位</strong>查看硬约束与防错规则。
+        </p>
+      </div>
+
+      <div class="anatomy-grid">
+        <div class="md-frame">
+          <div class="md-bar">
+            <span>AT_高级客户端工程师/Memory.md（编译产物预览）</span>
+            <span class="pill pill-emerald">当前 3.4 KB / 硬上限 6.5 KB · 88 行</span>
+          </div>
+          <div class="md-slots">
+            <div class="md-slot auto-zone active" data-slot="s1">
+              <span class="slot-badge pill pill-emerald">脚本自动同步 · AI禁改</span>
+              <pre># 高级客户端工程师的工作记忆
+
+## 1. 角色态势总览
+- **当前迭代**：`v1.2` — 实现双人本地对战、墙体碰撞与道具状态机
+- **版本历程**：`v1.0`（核心移动与射击，已归档） → `v1.1`（关卡与敌方 AI，已归档）
+- **需求态势**：处理中 1 ｜ 待验收 1 ｜ 新需求 2 ｜ 已归档 9
+- **代码工作树**：分支 `at/8a4f...` · 最近同步 `c91f2a4` · 更新于 `2026-11-27 14:10`</pre>
+            </div>
+
+            <div class="md-slot auto-zone" data-slot="s2">
+              <span class="slot-badge pill pill-emerald">脚本自动同步 · AI禁改</span>
+              <pre>## 2. 活跃需求看板
+| 编号 | 标题 | 状态 | 版本 | 验收人 | 最新动态 |
+|---|---|---|---|---|---|
+| `Dev00012` | 双人输入隔离与按键重绑 | 处理中 | v1.2 | 项目负责人 | 已拆出 InputRouter，待联调 P2 手柄 |
+| `Dev00011` | 墙体碰撞与贴墙转向 | 待验收 | v1.2 | 项目负责人 | 已送验 `c91f2a4`，附四向复现场景 |
+| `Dev00013` | 道具拾取状态机 | 新需求 | v1.2 | 项目负责人 | 来源：会议 `2026-11-25-items` |</pre>
+            </div>
+
+            <div class="md-slot ai-zone" data-slot="s3">
+              <span class="slot-badge pill pill-indigo">AI 原地覆写 · ≤ 800 B</span>
+              <pre>## 3. 当前工作焦点与交接现场
+- **主攻目标**：完成 `Dev00012` 双人输入隔离，确保 P1/P2 按键互不串扰。
+- **当前进度**：已完成 `InputRouter` 抽象与键盘映射单测，尚未验证手柄热插拔。
+- **下次开工第一步**：在 `tests/test_input.py` 补全断线重连用例，同步 `main` 后送验。</pre>
+            </div>
+
+            <div class="md-slot ai-zone" data-slot="s4">
+              <span class="slot-badge pill pill-indigo">AI 增改退 · ≤ 12条 / 2.2KB</span>
+              <pre>## 4. 生效决定与工程约定
+- `[D01]` **物理循环**：统一采用 60Hz 固定步长更新，禁止在渲染回调直接改坐标（来源：`meetings/2026-11-21-collision`）
+- `[D02]` **碰撞策略**：使用轴分离 AABB 试探实现贴墙滑动，严禁整体位置回退（来源：`Dev00011`）
+- `[D03]` **输入解耦**：所有玩法层只订阅语义动作事件（Move/Fire），不直接读硬件键码（来源：`Dev00012`）</pre>
+            </div>
+
+            <div class="md-slot ai-zone" data-slot="s5">
+              <span class="slot-badge pill pill-indigo">AI 增改消 · ≤ 6条 / 1.2KB</span>
+              <pre>## 5. 活跃风险、阻塞与跨角色依赖
+- `[R01]` **依赖美术**：道具图标切图未交付，阻塞 `Dev00013` HUD 显示联调；缓解：先用色块占位完成逻辑自测。
+- `[R02]` **性能注意**：双人同屏子弹上限未封顶，后续压测需与策划确认对象池阈值。</pre>
+            </div>
+
+            <div class="md-slot hybrid-zone" data-slot="s6">
+              <span class="slot-badge pill pill-amber">索引自动 + 候选 ≤ 3条</span>
+              <pre>## 6. 知识库索引与待沉淀候选
+- **已沉淀文档（按需查阅）**：
+  - `系统设计/墙体碰撞与贴墙转向设计.md` — 轴分离 AABB 与防隧穿完整架构（入门）
+  - `可复用方案/固定步长游戏主循环.md` — 60Hz 累积器与渲染插值模式（入门）
+- **待沉淀候选（验收/阶段收口后评估入库）**：
+  - `[C01]` `reusable-pattern`：双人输入路由与设备解耦模式（待 `Dev00012` 验收通过后沉淀）</pre>
+            </div>
+          </div>
+        </div>
+
+        <aside class="slot-detail" id="slotInspector">
+          <h3 id="slotTitle">槽位 1 · 角色态势总览（Zone A 自动同步）</h3>
+          <div class="slot-meta" id="slotMeta">
+            <span class="pill pill-emerald">权属：Python 脚本自动编译</span>
+            <span class="pill pill-sky">预算：~400 B</span>
+          </div>
+          <div id="slotBody">
+            <p>让 Agent 一睁眼就知道“现在在哪个版本、项目总目标是什么、自己手里压着多少活、代码停在哪个提交”。</p>
+            <ul>
+              <li><b>单点真值来源</b>：版本与目标取自 <code>AT.json</code>（新增可选 <code>version_goals</code>），需求计数实时扫描 <code>workspace/*</code>，代码提交取自 <code>repository/</code> 的 <code>git rev-parse</code>。</li>
+              <li><b>零 AI 成本</b>：任何任务流转、版本推进、发布或会议落盘后自动触发 <code>memory-sync</code> 刷新。</li>
+              <li><b>版本历程精简</b>：最多保留最近 3 个已发布版本的一句话里程碑；更早历史可通过 <code>memory-history</code> 按 Git Tag <code>memory/vX.Y</code> 查阅。</li>
+            </ul>
+          </div>
+          <div class="guard-note" id="slotGuard">
+            <strong>防错机制：</strong>AI 无法通过 <code>memory-patch</code> 修改本槽位，彻底根除版本号写错、任务统计不准或各角色版本目标互相打架的幻觉。
+          </div>
+        </aside>
+      </div>
+
+      <!-- IR Compiler Mini Diagram -->
+      <div class="card" style="margin-top:16px;">
+        <h3 style="font-size:0.98rem; margin-bottom:10px; color:var(--ink);">核心底层机制：结构化状态 IR（<code>.memory-state.json</code>）→ 确定性编译 <code>Memory.md</code></h3>
+        <div class="diagram-scroll">
+          <svg class="diagram-svg" style="min-width:860px;" viewBox="0 0 1060 156" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="mIrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+              <marker id="mIrI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#4338ca"/></marker>
+            </defs>
+            <rect x="10" y="14" width="232" height="56" rx="10" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.5"/>
+            <text x="126" y="37" text-anchor="middle" fill="#3730a3" font-size="12.5" font-weight="800">AI 增量 JSON Patch</text>
+            <text x="126" y="55" text-anchor="middle" fill="#4f46e5" font-size="10.5">focus / upsert / retire / resolve</text>
+
+            <rect x="10" y="86" width="232" height="56" rx="10" fill="#e6f4ef" stroke="#9bd2c1" stroke-width="1.5"/>
+            <text x="126" y="109" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">磁盘实时客观真值</text>
+            <text x="126" y="127" text-anchor="middle" fill="#0f6b56" font-size="10.5">AT.json · workspace/* · Vault 索引</text>
+
+            <rect x="294" y="24" width="254" height="108" rx="12" fill="#fff" stroke="#0f6b56" stroke-width="2"/>
+            <text x="421" y="49" text-anchor="middle" fill="#0b4f40" font-size="13" font-weight="800">Schema 校验与硬配额网关</text>
+            <text x="421" y="70" text-anchor="middle" fill="#42544e" font-size="11">1. 校验乐观锁 + 人工手改冲突检测</text>
+            <text x="421" y="88" text-anchor="middle" fill="#42544e" font-size="11">2. 硬控条数/字节数 &amp; 拦截 # 标题注入</text>
+            <text x="421" y="106" text-anchor="middle" fill="#42544e" font-size="11">3. 校验引用的需求号/纪要路径存在</text>
+            <text x="421" y="123" text-anchor="middle" fill="#0f6b56" font-size="10.5" font-weight="700">任一校验不通过立即打回并给出精确差值</text>
+
+            <rect x="598" y="34" width="204" height="88" rx="10" fill="#f8faf9" stroke="#94a3b8" stroke-width="1.6"/>
+            <text x="700" y="60" text-anchor="middle" fill="#16231f" font-size="12.5" font-weight="800" font-family="monospace">.memory-state.json</text>
+            <text x="700" y="80" text-anchor="middle" fill="#42544e" font-size="10.5">结构化状态 IR + rendered_sha256</text>
+            <text x="700" y="99" text-anchor="middle" fill="#0f6b56" font-size="10.5">确定性 Markdown 渲染器</text>
+
+            <rect x="850" y="24" width="200" height="108" rx="12" fill="#e6f4ef" stroke="#0f6b56" stroke-width="1.8"/>
+            <text x="950" y="51" text-anchor="middle" fill="#0b4f40" font-size="13" font-weight="800">Memory.md 落盘</text>
+            <text x="950" y="72" text-anchor="middle" fill="#16231f" font-size="11">• 纯标准 Markdown ≤ 6.5KB</text>
+            <text x="950" y="90" text-anchor="middle" fill="#16231f" font-size="11">• 与 IR 同 Commit 提交 Git</text>
+            <text x="950" y="108" text-anchor="middle" fill="#0f6b56" font-size="11">• 看板 / Agent 直接零成本阅读</text>
+
+            <path d="M 242 42 L 292 56" fill="none" stroke="#4338ca" stroke-width="1.8" marker-end="url(#mIrI)"/>
+            <path d="M 242 114 L 292 100" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#mIrG)"/>
+            <path d="M 548 78 L 596 78" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#mIrG)"/>
+            <path d="M 802 78 L 848 78" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#mIrG)"/>
+          </svg>
+        </div>
+        <p style="font-size:0.82rem; color:var(--ink-3); margin-top:8px;">
+          <b>兼容人类手工编辑：</b><code>.memory-state.json</code> 记录上次编译输出的 <code>rendered_sha256</code>。若用户手动改过 <code>Memory.md</code>，脚本会检测差异并先安全解析回写或提示合并，绝不静默覆盖人工修改；老项目的自由格式 <code>Memory.md</code> 首次读取时自动触发一次性结构化迁移。
+        </p>
+      </div>
+    </section>
+
+    <!-- Section 4: Beginner-Friendly Obsidian Learning Library -->
+    <section id="library-spec" class="block">
+      <div class="sec-head">
+        <div class="sec-num">04 / Obsidian Library · Beginner-Friendly Engineering Wiki</div>
+        <h2>Obsidian 学习库重构：严进严出门禁 + 初学者精炼教材规范</h2>
+        <p class="sec-desc">
+          明确 Obsidian 知识库的唯一使命：<strong>为人类初学者留下简洁精炼的项目设计学习文档</strong>（同时可供 Agent 按需检索）。
+          通过“三问准入门禁 + 双受控类型 + 自动编译项目级学习路线图”，彻底杜绝琐碎信息污染知识库。
+        </p>
+      </div>
+
+      <!-- Admission Funnel SVG -->
+      <div class="diagram-wrap" style="margin-bottom:18px;">
+        <h3 style="font-size:0.96rem; color:var(--ink); margin-bottom:10px;">信息分流漏斗与“三问准入门禁”（严防琐碎记录进入 Obsidian）</h3>
+        <div class="diagram-scroll">
+          <svg class="diagram-svg" style="min-width:940px;" viewBox="0 0 1120 278" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="mFunG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+              <marker id="mFunR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b91c1c"/></marker>
+              <marker id="mFunA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b45309"/></marker>
+            </defs>
+
+            <!-- Input -->
+            <rect x="14" y="64" width="166" height="86" rx="11" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.6"/>
+            <text x="97" y="92" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="800">开发产出 / 候选</text>
+            <text x="97" y="112" text-anchor="middle" fill="#475569" font-size="11">任务交付 / 会议决议</text>
+            <text x="97" y="130" text-anchor="middle" fill="#475569" font-size="11">Memory 槽位 6 候选</text>
+
+            <!-- Gate 1 -->
+            <rect x="218" y="54" width="194" height="106" rx="11" fill="#fff" stroke="#d97706" stroke-width="1.8"/>
+            <text x="315" y="78" text-anchor="middle" fill="#92400e" font-size="12.5" font-weight="800">门禁 Q1 · 归属完整性</text>
+            <text x="315" y="100" text-anchor="middle" fill="#42544e" font-size="11">是「完整系统/模块设计」</text>
+            <text x="315" y="117" text-anchor="middle" fill="#42544e" font-size="11">还是「可复用工程方案」？</text>
+            <text x="315" y="140" text-anchor="middle" fill="#b45309" font-size="10.5">（须已落地验收，非半成品脑暴）</text>
+
+            <!-- Gate 2 -->
+            <rect x="454" y="54" width="194" height="106" rx="11" fill="#fff" stroke="#d97706" stroke-width="1.8"/>
+            <text x="551" y="78" text-anchor="middle" fill="#92400e" font-size="12.5" font-weight="800">门禁 Q2 · 初学者价值</text>
+            <text x="551" y="100" text-anchor="middle" fill="#42544e" font-size="11">一位没参与开发的新手，</text>
+            <text x="551" y="117" text-anchor="middle" fill="#42544e" font-size="11">花 5 分钟读完能否学到</text>
+            <text x="551" y="134" text-anchor="middle" fill="#42544e" font-size="11">架构思路或避坑方法？</text>
+
+            <!-- Gate 3 -->
+            <rect x="690" y="54" width="184" height="106" rx="11" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+            <text x="782" y="78" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">门禁 Q3 · 去重演进</text>
+            <text x="782" y="100" text-anchor="middle" fill="#42544e" font-size="11">调用 library-index 检查：</text>
+            <text x="782" y="117" text-anchor="middle" fill="#42544e" font-size="11">是否已有同主题笔记？</text>
+            <text x="782" y="136" text-anchor="middle" fill="#0f6b56" font-size="10.5">有则原地更新，无才新建</text>
+
+            <!-- Output: Approved -->
+            <rect x="916" y="36" width="190" height="142" rx="12" fill="#e6f4ef" stroke="#0f6b56" stroke-width="2"/>
+            <text x="1011" y="61" text-anchor="middle" fill="#0b4f40" font-size="13" font-weight="800">✅ 准入 Obsidian</text>
+            <text x="1011" y="84" text-anchor="middle" fill="#16231f" font-size="11">1. 写入受控目录</text>
+            <text x="1011" y="102" text-anchor="middle" fill="#0f6b56" font-size="10.5" font-family="monospace">系统设计/ | 可复用方案/</text>
+            <text x="1011" y="124" text-anchor="middle" fill="#16231f" font-size="11">2. 编译标准精炼模板</text>
+            <text x="1011" y="143" text-anchor="middle" fill="#16231f" font-size="11">3. 自动重建项目学习导航</text>
+            <text x="1011" y="162" text-anchor="middle" fill="#0f6b56" font-size="10.5">4. 回刷 Memory 槽位 6</text>
+
+            <!-- Reject Destinations (Bottom) -->
+            <rect x="218" y="202" width="194" height="62" rx="9" fill="#fef2f2" stroke="#f4b6b6"/>
+            <text x="315" y="224" text-anchor="middle" fill="#b91c1c" font-size="11.5" font-weight="800">✕ 拦截：流水/未定型</text>
+            <text x="315" y="242" text-anchor="middle" fill="#7f1d1d" font-size="10.5">进度→workspace · 草稿→meetings</text>
+            <text x="315" y="256" text-anchor="middle" fill="#7f1d1d" font-size="10.5">短期约定→Memory 槽位 4</text>
+
+            <rect x="454" y="202" width="194" height="62" rx="9" fill="#fef2f2" stroke="#f4b6b6"/>
+            <text x="551" y="224" text-anchor="middle" fill="#b91c1c" font-size="11.5" font-weight="800">✕ 拦截：琐碎/一次性</text>
+            <text x="551" y="242" text-anchor="middle" fill="#7f1d1d" font-size="10.5">如修拼写、调样式、一次性脚本</text>
+            <text x="551" y="256" text-anchor="middle" fill="#7f1d1d" font-size="10.5">留存 Git Commit 即可，不入库</text>
+
+            <!-- Arrows -->
+            <path d="M 180 107 L 216 107" fill="none" stroke="#64748b" stroke-width="1.8" marker-end="url(#mFunA)"/>
+            <path d="M 412 107 L 452 107" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#mFunA)"/>
+            <text x="432" y="99" text-anchor="middle" fill="#0f6b56" font-size="10.5" font-weight="700">是</text>
+            <path d="M 648 107 L 688 107" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#mFunG)"/>
+            <text x="668" y="99" text-anchor="middle" fill="#0f6b56" font-size="10.5" font-weight="700">是</text>
+            <path d="M 874 107 L 914 107" fill="none" stroke="#0f6b56" stroke-width="2" marker-end="url(#mFunG)"/>
+
+            <path d="M 315 160 L 315 200" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mFunR)"/>
+            <text x="328" y="185" fill="#b91c1c" font-size="10.5" font-weight="700">否</text>
+            <path d="M 551 160 L 551 200" fill="none" stroke="#b91c1c" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#mFunR)"/>
+            <text x="564" y="185" fill="#b91c1c" font-size="10.5" font-weight="700">否</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Library Tabs -->
+      <div class="tabs" data-tab-group="lib">
+        <button class="tab-btn active" data-tab="lib-moc">1. Vault 目录与自动生成的《项目学习导航》</button>
+        <button class="tab-btn" data-tab="lib-template">2. 初学者友好文档标准模板（脚本编译校验）</button>
+        <button class="tab-btn" data-tab="lib-sim">3. 交互式“准入门禁”分流模拟器</button>
+      </div>
+
+      <div class="tab-panel active" id="lib-moc" data-group="lib">
+        <div class="code-grid">
+          <div class="card">
+            <h3 style="font-size:0.95rem; margin-bottom:10px; color:var(--emerald-deep);">Obsidian Vault 目录规范（零破坏兼容 AT.json）</h3>
+            <div class="code-panel">&lt;Obsidian Vault&gt;/
+└─ 坦克大战/
+   ├─ 00-项目学习导航.md          ← 脚本自动编译（MOC 入口）
+   ├─ AT_高级客户端工程师/        ← 沿用 AT.json 角色写隔离
+   │  ├─ 系统设计/
+   │  │  ├─ 墙体碰撞与贴墙转向设计.md
+   │  │  └─ 道具拾取状态机设计.md
+   │  └─ 可复用方案/
+   │     ├─ 固定步长游戏主循环.md
+   │     └─ 双人输入路由解耦模式.md
+   ├─ AT_主策划/
+   │  └─ 系统设计/
+   │     └─ 关卡难度曲线与波次配置设计.md
+   └─ AT_项目负责人/
+      └─ 可复用方案/
+         └─ 多角色Git工作树并行交付规程.md</div>
+            <p style="font-size:0.83rem; color:var(--ink-2); margin-top:10px;">
+              <b>兼顾两大诉求：</b>角色写入仍隔离在各自的 <code>AT_&lt;角色&gt;/</code> 目录内（与现行 <code>AT.json.members[].library</code> 完全兼容），同时通过根目录自动生成的 <code>00-项目学习导航.md</code> 为人类初学者提供统一的跨角色学习入口。
+            </p>
+          </div>
+          <div class="card">
+            <h3 style="font-size:0.95rem; margin-bottom:10px; color:var(--amber);">00-项目学习导航.md（脚本根据 Frontmatter 自动编译）</h3>
+            <div class="code-panel"># 坦克大战 · 项目设计学习导航
+
+&gt; 本文档由 AgentTeam 脚本自动编译，汇总本项目中经验证的**完整系统设计**与**可复用工程方案**，推荐初学者按「入门 → 进阶」顺序阅读。
+
+## 推荐学习路线（按难度）
+
+### 第一阶段：入门必读（理解核心骨架）
+- [[固定步长游戏主循环]] `可复用方案` · 客户端 · v1.0
+  用 60Hz 累积器隔离逻辑帧与渲染帧，消除不同刷新率下移动速度漂移。
+- [[墙体碰撞与贴墙转向设计]] `系统设计` · 客户端 · v1.2
+  用“轴分离 AABB 试探”解决坦克穿墙与贴墙转向卡死问题。
+
+### 第二阶段：进阶架构（模块扩展与协作）
+- [[双人输入路由解耦模式]] `可复用方案` · 客户端 · v1.2
+  将硬件键码映射为语义动作事件，让玩法逻辑无感知支持键盘/手柄。
+- [[关卡难度曲线与波次配置设计]] `系统设计` · 主策划 · v1.1
+  用数据表驱动刷怪节奏与掩体布局，避免硬编码关卡逻辑。
+
+## 知识库健康度（最近一次 library-lint）
+- 有效文档：6 篇 ｜ 断链：0 ｜ 过期代码锚点：0 ｜ 更新于 `2026-11-27`</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="lib-template" data-group="lib">
+        <div class="card">
+          <div class="code-grid">
+            <div>
+              <h3 style="font-size:0.95rem; margin-bottom:10px; color:var(--emerald-deep);">脚本编译后的标准学习文档（硬控 500 B ~ 12 KB）</h3>
+              <div class="code-panel">---
+title: 墙体碰撞与贴墙转向设计
+type: system-design        # 仅限 system-design | reusable-pattern
+role: 高级客户端工程师
+version: v1.2
+difficulty: 入门            # 入门 | 进阶 | 专题
+status: active             # active | superseded
+summary: 用轴分离 AABB 试探解决坦克穿墙与贴墙卡死，适合理解 2D 网格碰撞。
+tags: [碰撞检测, 游戏物理, 2D]
+prerequisites: ["[[固定步长游戏主循环]]"]
+related_tasks: [AT-Dev00011]
+updated: 2026-11-27
+---
+
+# 墙体碰撞与贴墙转向设计
+
+&gt; **一句话看懂**：先把 X/Y 两轴位移拆开分别试探，撞墙只挡住撞墙轴，贴墙转向时自然流畅不卡死。
+
+## 1. 要解决什么问题
+（用新手能懂的语言描述业务痛点，避免上来就抛术语）
+
+## 2. 为什么选这个方案（设计取舍）
+| 方案 | 优点 | 缺点 | 结论 |
+|---|---|---|---|
+| 整体回退 | 代码最少 | 贴墙转向极易卡角 | 弃用 |
+| 轴分离 AABB | 逻辑清晰、贴墙顺滑 | 仅适合轴对齐矩形 | 采用 |
+
+## 3. 核心原理与结构图
+（精炼 Mermaid 图或 3~5 步主流程，5 分钟读懂全局）
+
+## 4. 关键代码入口与验证方式
+- 代码锚点：`src/physics/collision.py`（`resolve_wall_slide`）
+- 验证依据：需求 `AT-Dev00011` · 提交 `c91f2a4`
+
+## 5. 初学者避坑清单 &amp; 适用边界
+- **避坑**：单帧步长大于墙厚会隧穿，须配合 `[[固定步长游戏主循环]]`。
+- **边界**：若未来引入斜坡/旋转多边形，需改用 SAT 分离轴检测。
+
+## 6. 延伸阅读
+- [[固定步长游戏主循环]]</div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+              <div class="contrast-box good">
+                <h3>为什么这套模板特别适合人类初学者？</h3>
+                <ul>
+                  <li><b>先给直觉（一句话看懂）</b>：10 秒建立心理模型，不被细节吓退。</li>
+                  <li><b>重“为什么”而非只抄代码</b>：强制填写「设计取舍表」，教初学者看懂架构权衡（这也是 AI 时代最有价值的工程经验）。</li>
+                  <li><b>代码锚点直通仓库</b>：读完原理立刻知道去哪个文件看真实实现，且 <code>library-lint</code> 会自动校验该路径是否仍存在！</li>
+                  <li><b>明确“适用边界与避坑”</b>：避免初学者盲目套用到不合适场景。</li>
+                  <li><b>Obsidian 原生增强</b>：Frontmatter 支持 Properties 筛选、标签视图，<code>[[双链]]</code> 自动点亮关系图谱。</li>
+                </ul>
+              </div>
+              <div class="contrast-box" style="border-color:var(--amber-border); background:#fffcf5;">
+                <h3 style="color:var(--amber);">Python 脚本层强制执行的 5 项质量红线</h3>
+                <ul>
+                  <li><b>准入凭证必填</b>：调用 <code>library-upsert</code> 必须传 <code>admission</code> 对象，说明“完整系统/可复用性 + 初学者价值 + 关联需求/提交证据”。</li>
+                  <li><b>必填段落校验</b>：缺少 <code>tldr</code> / <code>problem</code> / <code>tradeoffs</code> / <code>pitfalls</code> 直接拒写。</li>
+                  <li><b>双端控幅</b>：正文 <code>&lt; 500 B</code>（过于单薄的碎片）或 <code>&gt; 12 KB</code>（又长又臭的流水）一律打回。</li>
+                  <li><b>跨角色查重预警</b>：新建前自动检索全项目已有标题与标签，相似主题提示先更新旧文。</li>
+                  <li><b>演进取代删除</b>：旧方案被新架构替代时标记 <code>status: superseded</code> 并指明替代文档，保留学习脉络。</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="lib-sim" data-group="lib">
+        <div class="card">
+          <p style="font-size:0.86rem; color:var(--ink-2); margin-bottom:12px;">点击下方任意开发事件，模拟 <strong>三问准入门禁 + 脚本分流</strong> 的真实判定结果：</p>
+          <div class="gate-grid" id="gateGrid"></div>
+          <div class="gate-verdict" id="gateVerdict"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Deterministic Script Engine -->
+    <section id="scripts" class="block">
+      <div class="sec-head">
+        <div class="sec-num">05 / Deterministic Python Engine · Anti-Error Guardrails</div>
+        <h2>程序脚本化防错体系：明确 AI 与 Python 的绝对边界</h2>
+        <p class="sec-desc">
+          核心铁律：<strong>“凡是可计算、可校验、可拼接的，一律写死在 Python 脚本里；AI 只做语义判断与内容提炼。”</strong>
+          在 <code>skills/at-init-team/scripts/</code> 中新增 <code>memory.py</code> 与 <code>library.py</code>，零外部依赖，彻底封死 AI 常见执行错误。
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <div class="role-panel llm">
+          <h3><span>✦</span> AI（Skill）只负责 4 件语义决策</h3>
+          <ul class="check-list">
+            <li><b>提炼当前焦点</b>：用 3 句话说清当前主攻目标、推进到哪一步、下次开工第一动作。</li>
+            <li><b>语义对账（ADD/UPDATE/RETIRE/RESOLVE）</b>：判断新决议是补充还是推翻旧 <code>Dxx</code>，判断旧风险 <code>Rxx</code> 是否已解除。</li>
+            <li><b>筛选知识候选 &amp; 过三问门禁</b>：识别真正值得初学者学习的完整系统设计或可复用方案，果断过滤日常流水。</li>
+            <li><b>撰写初学者视角内容</b>：写出浅显直觉的“一句话看懂”、清晰的方案取舍对比和避坑经验。</li>
+          </ul>
+        </div>
+        <div class="role-panel script">
+          <h3><span>✓</span> Python 脚本强制接管 10 大易错点</h3>
+          <ul class="check-list">
+            <li><b>Zone A 全自动同步</b>：版本号、项目目标、需求表、提交号、已沉淀索引全由脚本拉取，AI 零手抄。</li>
+            <li><b>硬容量与槽位配额拦截</b>：总字节 ≤ 6.5 KB、决定 ≤ 12 条、风险 ≤ 6 条，超限直接拒写并列出最旧 ID。</li>
+            <li><b>引用真值核验</b>：校验提到的需求 ID、会议路径、代码锚点真实存在于项目目录，杜绝虚构引用。</li>
+            <li><b>Markdown 结构编译与防注入</b>：由 IR 渲染纯标准 Markdown，拦截正文中破坏结构的 <code># / ##</code> 标题与 HTML。</li>
+            <li><b>人工编辑冲突保护 + 乐观锁</b>：<code>expected_sha256</code> + <code>rendered_sha256</code> 双重保护，绝不静默覆盖人工修改。</li>
+            <li><b>时间、编号、路径标准化</b>：本机精确分钟时间、<code>D01/R01/C01</code> 顺序编号、Windows 安全文件名全由脚本生成。</li>
+            <li><b>知识库准入模板与控幅校验</b>：缺必填段、字数过少（&lt;500B）或过长（&gt;12KB）、无证据引用直接打回。</li>
+            <li><b>全项目查重与自动编排 MOC</b>：新建前查重，写入后秒级重建 <code>00-项目学习导航.md</code> 并回刷 <code>Memory.md</code> 槽位 6。</li>
+            <li><b>自动断链与代码过期体检</b>：<code>library-lint</code> 零 Token 扫描 <code>[[双链]]</code> 与代码路径是否漂移。</li>
+            <li><b>版本里程碑 Git Tag 留痕</b>：版本推进/封版自动在角色本地仓库打 <code>memory/vX.Y</code> 标签，支持 <code>memory-history</code> 冷回溯。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Swimlanes -->
+      <div class="tabs" data-tab-group="swim">
+        <button class="tab-btn active" data-tab="swim-mem">泳道 A：$at-manage-memory 槽位级更新闭环</button>
+        <button class="tab-btn" data-tab="swim-lib">泳道 B：$at-manage-library 门禁入库与导航编译闭环</button>
+      </div>
+
+      <div class="tab-panel active" id="swim-mem" data-group="swim" style="margin-bottom:18px;">
+        <div class="diagram-wrap">
+          <div class="diagram-scroll">
+            <svg class="diagram-svg" viewBox="0 0 1160 365" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="swG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+                <marker id="swI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#4338ca"/></marker>
+                <marker id="swR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b91c1c"/></marker>
+              </defs>
+              <rect x="12" y="14" width="1136" height="158" rx="12" fill="#f5f6ff" stroke="#c7d2fe"/>
+              <rect x="12" y="14" width="42" height="158" rx="12" fill="#4338ca"/>
+              <text x="33" y="93" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800" transform="rotate(-90 33 93)">LLM 语义泳道</text>
+
+              <rect x="12" y="188" width="1136" height="162" rx="12" fill="#eef8f4" stroke="#9bd2c1"/>
+              <rect x="12" y="188" width="42" height="162" rx="12" fill="#0f6b56"/>
+              <text x="33" y="269" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800" transform="rotate(-90 33 269)">Python 脚本泳道</text>
+
+              <rect x="74" y="50" width="152" height="84" rx="10" fill="#fff" stroke="#6366f1" stroke-width="1.6"/>
+              <text x="150" y="77" text-anchor="middle" fill="#3730a3" font-size="12.5" font-weight="800">1. 发起更新</text>
+              <text x="150" y="97" text-anchor="middle" fill="#475569" font-size="11">工作/会议/验收后</text>
+              <text x="150" y="115" text-anchor="middle" fill="#4f46e5" font-size="10.5">调 memory-read</text>
+
+              <rect x="74" y="218" width="232" height="106" rx="10" fill="#fff" stroke="#0f6b56" stroke-width="1.6"/>
+              <text x="190" y="242" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">2. memory-read 探针</text>
+              <text x="190" y="262" text-anchor="middle" fill="#42544e" font-size="11">• 实时拉取 Zone A 真值</text>
+              <text x="190" y="280" text-anchor="middle" fill="#42544e" font-size="11">• 返回各槽位现有项与剩余配额</text>
+              <text x="190" y="298" text-anchor="middle" fill="#0f6b56" font-size="11">• 自动标出已归档/失效引用提示</text>
+              <text x="190" y="314" text-anchor="middle" fill="#64748b" font-size="10.5">返回 sha256 乐观锁</text>
+
+              <rect x="348" y="36" width="276" height="112" rx="10" fill="#fff" stroke="#6366f1" stroke-width="1.8"/>
+              <text x="486" y="60" text-anchor="middle" fill="#3730a3" font-size="12.5" font-weight="800">3. 语义对账（生成最小 Patch）</text>
+              <text x="486" y="81" text-anchor="middle" fill="#475569" font-size="11">• 覆写焦点（目标 / 进度 / 下一步）</text>
+              <text x="486" y="98" text-anchor="middle" fill="#475569" font-size="11">• 决定：upsert / retire ｜ 风险：upsert / resolve</text>
+              <text x="486" y="115" text-anchor="middle" fill="#475569" font-size="11">• 遇完整设计/复用方案 → 仅登记 queue_library</text>
+              <text x="486" y="133" text-anchor="middle" fill="#4f46e5" font-size="10.5">无实质变化则 NOOP（仅同步 Zone A）</text>
+
+              <rect x="430" y="214" width="318" height="114" rx="10" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="589" y="238" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">4. memory-patch 硬闸门校验与编译</text>
+              <text x="589" y="258" text-anchor="middle" fill="#b91c1c" font-size="11" font-weight="700">硬拒：总长 &gt; 6.5KB / 槽位超条数 / 假引用</text>
+              <text x="589" y="277" text-anchor="middle" fill="#42544e" font-size="11">• 校验乐观锁 &amp; 人工修改冲突检测</text>
+              <text x="589" y="295" text-anchor="middle" fill="#42544e" font-size="11">• 更新 .memory-state.json 并编译 Memory.md</text>
+              <text x="589" y="314" text-anchor="middle" fill="#0f6b56" font-size="11" font-weight="700">• 原子落盘 + 语义化 Git Commit</text>
+
+              <rect x="814" y="42" width="150" height="84" rx="10" fill="#fef2f2" stroke="#f4b6b6" stroke-width="1.5"/>
+              <text x="889" y="69" text-anchor="middle" fill="#b91c1c" font-size="12" font-weight="800">超限打回闭环</text>
+              <text x="889" y="89" text-anchor="middle" fill="#7f1d1d" font-size="10.5">脚本返回最旧 ID 与</text>
+              <text x="889" y="106" text-anchor="middle" fill="#7f1d1d" font-size="10.5">超标字节，精简重提</text>
+
+              <rect x="820" y="228" width="298" height="86" rx="10" fill="#e6f4ef" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="969" y="255" text-anchor="middle" fill="#0b4f40" font-size="13" font-weight="800">5. 落盘完成（恒定高信噪比）</text>
+              <text x="969" y="276" text-anchor="middle" fill="#16231f" font-size="11">回报变更摘要、体积占比（如 3.4/6.5 KB）、</text>
+              <text x="969" y="295" text-anchor="middle" fill="#16231f" font-size="11">Commit SHA 及当前待沉淀候选数</text>
+
+              <path d="M 150 134 L 150 216" fill="none" stroke="#4338ca" stroke-width="1.8" marker-end="url(#swI)"/>
+              <path d="M 306 271 L 326 271 L 326 92 L 346 92" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#swG)"/>
+              <path d="M 520 148 L 520 212" fill="none" stroke="#4338ca" stroke-width="1.8" marker-end="url(#swI)"/>
+              <path d="M 748 271 L 818 271" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#swG)"/>
+              <text x="783" y="263" text-anchor="middle" fill="#0b4f40" font-size="10.5" font-weight="700">通过</text>
+              <path d="M 690 214 L 690 84 L 812 84" fill="none" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#swR)"/>
+              <text x="752" y="76" text-anchor="middle" fill="#b91c1c" font-size="10" font-weight="700">超配额/校验拒</text>
+              <path d="M 814 106 L 626 106" fill="none" stroke="#b91c1c" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#swR)"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="swim-lib" data-group="swim" style="margin-bottom:18px;">
+        <div class="diagram-wrap">
+          <div class="diagram-scroll">
+            <svg class="diagram-svg" viewBox="0 0 1160 365" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="swG2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+                <marker id="swA2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b45309"/></marker>
+              </defs>
+              <rect x="12" y="14" width="1136" height="158" rx="12" fill="#fffaf0" stroke="#f5cb8b"/>
+              <rect x="12" y="14" width="42" height="158" rx="12" fill="#b45309"/>
+              <text x="33" y="93" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800" transform="rotate(-90 33 93)">LLM 编撰泳道</text>
+
+              <rect x="12" y="188" width="1136" height="162" rx="12" fill="#eef8f4" stroke="#9bd2c1"/>
+              <rect x="12" y="188" width="42" height="162" rx="12" fill="#0f6b56"/>
+              <text x="33" y="269" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800" transform="rotate(-90 33 269)">Python 校验泳道</text>
+
+              <rect x="74" y="218" width="218" height="106" rx="10" fill="#fff" stroke="#0f6b56" stroke-width="1.6"/>
+              <text x="183" y="242" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">1. library-index 探针</text>
+              <text x="183" y="263" text-anchor="middle" fill="#42544e" font-size="11">• 拉取全项目轻量笔记索引</text>
+              <text x="183" y="281" text-anchor="middle" fill="#42544e" font-size="11">• 读出 Memory 待沉淀候选</text>
+              <text x="183" y="299" text-anchor="middle" fill="#0f6b56" font-size="10.5">不读全文，渐进式披露查重</text>
+
+              <rect x="330" y="38" width="268" height="110" rx="10" fill="#fff" stroke="#d97706" stroke-width="1.8"/>
+              <text x="464" y="62" text-anchor="middle" fill="#92400e" font-size="12.5" font-weight="800">2. 三问门禁评估 &amp; 初学者编撰</text>
+              <text x="464" y="83" text-anchor="middle" fill="#475569" font-size="11">• 不过门禁 → 报告“无需入库”并结束</text>
+              <text x="464" y="100" text-anchor="middle" fill="#475569" font-size="11">• 已有同主题 → library-read 后原地演进</text>
+              <text x="464" y="118" text-anchor="middle" fill="#475569" font-size="11">• 按 6 段结构撰写（直觉/取舍/原理/锚点/避坑）</text>
+              <text x="464" y="136" text-anchor="middle" fill="#b45309" font-size="10.5">附 admission 准入理由与证据编号</text>
+
+              <rect x="506" y="214" width="328" height="114" rx="10" fill="#fff" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="670" y="238" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">3. library-upsert 校验与自动编译</text>
+              <text x="670" y="258" text-anchor="middle" fill="#b91c1c" font-size="11" font-weight="700">硬检：类型枚举 · 必填段落 · 500B~12KB · 证据存在</text>
+              <text x="670" y="277" text-anchor="middle" fill="#42544e" font-size="11">• 生成标准 Frontmatter + Obsidian Markdown</text>
+              <text x="670" y="296" text-anchor="middle" fill="#0f6b56" font-size="11" font-weight="700">• 自动重建项目根 00-项目学习导航.md</text>
+              <text x="670" y="314" text-anchor="middle" fill="#0f6b56" font-size="11" font-weight="700">• 自动回刷角色 Memory.md 槽位 6 并清理候选</text>
+
+              <rect x="884" y="220" width="240" height="102" rx="10" fill="#e6f4ef" stroke="#0f6b56" stroke-width="1.8"/>
+              <text x="1004" y="246" text-anchor="middle" fill="#0b4f40" font-size="12.5" font-weight="800">4. library-lint（阶段体检）</text>
+              <text x="1004" y="267" text-anchor="middle" fill="#16231f" font-size="11">• 扫描全部 [[双链]] 与前置依赖</text>
+              <text x="1004" y="285" text-anchor="middle" fill="#16231f" font-size="11">• 校验代码锚点文件是否仍存在</text>
+              <text x="1004" y="303" text-anchor="middle" fill="#0f6b56" font-size="10.5">零 AI Token 保证长期不腐烂</text>
+
+              <path d="M 292 271 L 312 271 L 312 93 L 328 93" fill="none" stroke="#0f6b56" stroke-width="1.8" marker-end="url(#swG2)"/>
+              <path d="M 556 148 L 556 212" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#swA2)"/>
+              <path d="M 834 271 L 882 271" fill="none" stroke="#0f6b56" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#swG2)"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8 Subcommands -->
+      <div class="cmd-grid">
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">1. memory-read</span>
+            <span class="pill pill-sky">Memory · 只读探针</span>
+          </div>
+          <div class="cmd-desc">一次返回最新 Zone A、当前 Zone B 槽位、配额占用率及过期引用提示；角色目录内自动推断 <code>role</code>。</div>
+          <div class="cmd-io">// 输出精简示意
+{
+  "role": "高级客户端工程师", "sha256": "a91e...",
+  "bytes": 3420, "limit_bytes": 6656,
+  "quotas": { "decisions": "3/12", "risks": "2/6", "candidates": "1/3" },
+  "stale_hints": ["D02 引用的 Dev00011 已进入待验收，可评估是否晋升学习库"],
+  "zone_a": { ... }, "zone_b": { ... }
+}</div>
+          <div class="guard-row">
+            <span class="guard-chip">零副作用</span>
+            <span class="guard-chip">自动检测旧版待迁移</span>
+            <span class="guard-chip">自动标出过期引用</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">2. memory-sync</span>
+            <span class="pill pill-emerald">Memory · 零 AI 自动同步</span>
+          </div>
+          <div class="cmd-desc">纯脚本刷新单个或全部角色的 Zone A（版本态势、活跃需求表、已沉淀索引），保持 Zone B 逐字节不变。</div>
+          <div class="cmd-io">// 输入示例（单角色或全队）
+{"role": "高级客户端工程师"}
+// 或会议/发版时全队刷新
+{"all": true}
+// 同时作为内部钩子被 add-tasks / move / meeting / set-iteration 自动调用</div>
+          <div class="guard-row">
+            <span class="guard-chip">零 Token 成本</span>
+            <span class="guard-chip">绝不动 Zone B</span>
+            <span class="guard-chip">内容无变不提交</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">3. memory-patch</span>
+            <span class="pill pill-indigo">Memory · 槽位级原子更新</span>
+          </div>
+          <div class="cmd-desc">取代整篇覆写！AI 仅提交结构化语义操作，脚本硬检预算/引用后编译 <code>Memory.md</code> 并同提交 IR。</div>
+          <div class="cmd-io">// 输入示例
+{
+  "role": "高级客户端工程师", "expected_sha256": "a91e...",
+  "focus": { "current_goal": "...", "progress": "...", "next_step": "..." },
+  "ops": [
+    {"op": "upsert_decision", "id": "D03", "scope": "输入", "summary": "...", "ref": "Dev00012"},
+    {"op": "retire_decision", "id": "D01", "reason": "已被 D03 覆盖"},
+    {"op": "resolve_risk", "id": "R02"},
+    {"op": "queue_library", "kind": "reusable-pattern", "topic": "双人输入路由解耦模式"}
+  ]
+}</div>
+          <div class="guard-row">
+            <span class="guard-chip">硬限 ≤ 6.5KB</span>
+            <span class="guard-chip">防标题/HTML注入</span>
+            <span class="guard-chip">引用存在校验</span>
+            <span class="guard-chip">人工手改保护</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">4. memory-history</span>
+            <span class="pill pill-sky">Memory · 冷历史按需回溯</span>
+          </div>
+          <div class="cmd-desc">封装角色仓库的 <code>git log</code> 与版本标签 <code>memory/vX.Y</code>，让 Agent 偶尔回查旧决定原因时不污染常驻上下文。</div>
+          <div class="cmd-io">// 按版本标签查看或按关键词检索历史退役决定
+{"role": "高级客户端工程师", "version": "v1.0"}
+{"role": "高级客户端工程师", "query": "D01", "limit": 5}</div>
+          <div class="guard-row">
+            <span class="guard-chip">零 RAM 占用</span>
+            <span class="guard-chip">复用角色 Git 历史</span>
+            <span class="guard-chip">封版自动打 Tag</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">5. library-index</span>
+            <span class="pill pill-amber">Library · 轻量目录与查重</span>
+          </div>
+          <div class="cmd-desc">扫描全项目 Vault 的 Frontmatter，返回精简目录树 + 本角色待沉淀候选，支持按关键词/标签过滤，避免重复建文。</div>
+          <div class="cmd-io">// 输入 / 输出示意
+{"role": "高级客户端工程师", "scope": "project", "query": "碰撞"}
+→ 返回：matched_notes[{path, title, type, difficulty, summary, status}]
+        + pending_candidates[{id, kind, topic, reason}]</div>
+          <div class="guard-row">
+            <span class="guard-chip">只读元数据省 Token</span>
+            <span class="guard-chip">跨角色查重</span>
+            <span class="guard-chip">联动槽位 6 候选</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">6. library-read</span>
+            <span class="pill pill-sky">Library · 单篇精读</span>
+          </div>
+          <div class="cmd-desc">带越界校验地读取单篇学习文档，返回解析后的 Frontmatter、正文与 <code>sha256</code>，供原地演进更新或学习参考。</div>
+          <div class="cmd-io">{"role": "高级客户端工程师", "path": "系统设计/墙体碰撞与贴墙转向设计.md"}
+→ 返回：{ "sha256": "7c02...", "meta": {...}, "body": "...", "bytes": 4120 }</div>
+          <div class="guard-row">
+            <span class="guard-chip">路径越界防护</span>
+            <span class="guard-chip">解析 Frontmatter</span>
+            <span class="guard-chip">乐观锁哈希</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">7. library-upsert</span>
+            <span class="pill pill-emerald">Library · 门禁校验与编译</span>
+          </div>
+          <div class="cmd-desc">校验三问准入凭证、必填学习段落与篇幅上下限，编译标准化 Markdown，并自动重建项目级 <code>00-项目学习导航.md</code>。</div>
+          <div class="cmd-io">{
+  "role": "高级客户端工程师", "expected_sha256": null,
+  "kind": "system-design", "title": "墙体碰撞与贴墙转向设计",
+  "admission": { "reusable_or_complete": "完整物理碰撞子系统", "beginner_value": "理解轴分离 AABB", "evidence_refs": ["AT-Dev00011"] },
+  "meta": { "difficulty": "入门", "summary": "...", "tags": ["碰撞检测"] },
+  "sections": { "tldr": "...", "problem": "...", "tradeoffs": "...", "architecture": "...", "code_anchors": [...], "pitfalls": "..." },
+  "resolve_candidate_id": "C01"
+}</div>
+          <div class="guard-row">
+            <span class="guard-chip">准入凭证硬检</span>
+            <span class="guard-chip">500B ~ 12KB 硬控</span>
+            <span class="guard-chip">自动重建 MOC</span>
+            <span class="guard-chip">自动回刷 Memory</span>
+          </div>
+        </div>
+
+        <div class="cmd-card">
+          <div class="cmd-head">
+            <span class="cmd-name">8. library-lint</span>
+            <span class="pill pill-amber">Library · 零 AI 健康体检</span>
+          </div>
+          <div class="cmd-desc">扫描全项目学习库：校验 <code>[[双链]]</code> 断链、Frontmatter 合规性、重复主题，以及<strong>代码锚点路径是否仍在代码仓库中存在</strong>。</div>
+          <div class="cmd-io">{"rebuild_moc": true}
+→ 返回：{ "notes": 6, "broken_links": [], "stale_code_anchors": ["src/old.py"], "duplicate_warnings": [], "moc_updated": true }</div>
+          <div class="guard-row">
+            <span class="guard-chip">零 AI 成本</span>
+            <span class="guard-chip">代码锚点验真</span>
+            <span class="guard-chip">断链零容忍</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Cross-Skill Impact Graph & Matrix -->
+    <section id="skills-impact" class="block">
+      <div class="sec-head">
+        <div class="sec-num">06 / Holistic Skill Ecosystem Refactoring</div>
+        <h2>全链路 Skill 联动改造图谱：一并理顺触发时机与自动化钩子</h2>
+        <p class="sec-desc">
+          记忆与知识库质量不能只靠两个技能孤立实现——必须同时切断 <code>at-work</code> 的“每轮强刷知识库”陋习，补齐 <code>at-team-discuss</code> 会后记忆回写，并把知识库写入后移到<strong>验收/里程碑</strong>高价值节点。
+        </p>
+      </div>
+
+      <!-- Ecosystem SVG -->
+      <div class="diagram-wrap" style="margin-bottom:18px;">
+        <div class="diagram-scroll">
+          <svg class="diagram-svg" viewBox="0 0 1160 350" xmlns="http://www.w3.org/2000/svg" aria-label="全链路 Skill 联动关系图">
+            <defs>
+              <marker id="skG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0f6b56"/></marker>
+              <marker id="skI" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#4338ca"/></marker>
+              <marker id="skA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b45309"/></marker>
+            </defs>
+
+            <!-- Left Column: Foundation & Lifecycle -->
+            <rect x="20" y="22" width="226" height="62" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="133" y="47" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="800">$at-init-team / set-iteration</text>
+            <text x="133" y="67" text-anchor="middle" fill="#475569" font-size="10.5">写入 version_goals · 升版打 Tag</text>
+
+            <rect x="20" y="102" width="226" height="62" rx="10" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>
+            <text x="133" y="127" text-anchor="middle" fill="#1e293b" font-size="13" font-weight="800">$at-add-team-member</text>
+            <text x="133" y="147" text-anchor="middle" fill="#475569" font-size="10.5">初始化 6 槽位 Memory + IR + 导航</text>
+
+            <rect x="20" y="182" width="226" height="62" rx="10" fill="#e6f4ef" stroke="#0f6b56" stroke-width="1.6"/>
+            <text x="133" y="207" text-anchor="middle" fill="#0b4f40" font-size="13" font-weight="800">$at-manage-workspace</text>
+            <text x="133" y="227" text-anchor="middle" fill="#0f6b56" font-size="10.5">add-tasks/move 自动钩子刷 Zone A</text>
+
+            <rect x="20" y="262" width="226" height="62" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="133" y="287" text-anchor="middle" fill="#334155" font-size="13" font-weight="800">$at-help &amp; Board 看板</text>
+            <text x="133" y="307" text-anchor="middle" fill="#64748b" font-size="10.5">展示工作记忆体积 · 提示候选数</text>
+
+            <!-- Center Column: Active Collaboration Skills -->
+            <rect x="330" y="22" width="234" height="68" rx="11" fill="#eef2ff" stroke="#6366f1" stroke-width="1.8"/>
+            <text x="447" y="48" text-anchor="middle" fill="#3730a3" font-size="13.5" font-weight="800">$at-work（日常交付）</text>
+            <text x="447" y="68" text-anchor="middle" fill="#4338ca" font-size="10.5">收尾必调 Memory · 仅挂号候选不硬写库</text>
+
+            <rect x="330" y="108" width="234" height="68" rx="11" fill="#eef2ff" stroke="#6366f1" stroke-width="1.8"/>
+            <text x="447" y="134" text-anchor="middle" fill="#3730a3" font-size="13.5" font-weight="800">$at-team-discuss（多角色会议）</text>
+            <text x="447" y="154" text-anchor="middle" fill="#4338ca" font-size="10.5">会前全员 sync · 会后各角色 patch 决定</text>
+
+            <rect x="330" y="194" width="234" height="68" rx="11" fill="#fef6e8" stroke="#d97706" stroke-width="1.8"/>
+            <text x="447" y="220" text-anchor="middle" fill="#92400e" font-size="13.5" font-weight="800">$at-review-work（验收关卡）</text>
+            <text x="447" y="240" text-anchor="middle" fill="#b45309" font-size="10.5">退回记红线 · 核心设计归档时触发入库</text>
+
+            <rect x="330" y="276" width="234" height="60" rx="11" fill="#fef6e8" stroke="#d97706" stroke-width="1.8"/>
+            <text x="447" y="301" text-anchor="middle" fill="#92400e" font-size="13.5" font-weight="800">$at-publish（版本封版）</text>
+            <text x="447" y="320" text-anchor="middle" fill="#b45309" font-size="10.5">封版打 memory/vX.Y Tag + 跑 lint</text>
+
+            <!-- Right Column: Memory & Library Targets -->
+            <rect x="688" y="36" width="450" height="122" rx="14" fill="#fff" stroke="#4338ca" stroke-width="2"/>
+            <rect x="688" y="36" width="450" height="32" rx="12" fill="#eef2ff"/>
+            <text x="913" y="57" text-anchor="middle" fill="#3730a3" font-size="14" font-weight="800">$at-manage-memory ⇄ memory.py</text>
+            <text x="708" y="92" fill="#16231f" font-size="11.5">• <b>高频轻量</b>：每次工作 / 会议 / 退回均执行槽位 Patch</text>
+            <text x="708" y="114" fill="#16231f" font-size="11.5">• <b>自动钩子</b>：Workspace / Version 变动零 AI 自动同步 Zone A</text>
+            <text x="708" y="136" fill="#0f6b56" font-size="11.5" font-weight="700">• 始终保持 O(1) ≤ 6.5 KB，杜绝跨轮注意力溃散</text>
+
+            <rect x="688" y="190" width="450" height="138" rx="14" fill="#fff" stroke="#d97706" stroke-width="2"/>
+            <rect x="688" y="190" width="450" height="32" rx="12" fill="#fef6e8"/>
+            <text x="913" y="211" text-anchor="middle" fill="#92400e" font-size="14" font-weight="800">$at-manage-library ⇄ library.py</text>
+            <text x="708" y="246" fill="#16231f" font-size="11.5">• <b>低频高质（门禁触发）</b>：仅核心设计验收 / 里程碑 / 用户显式调用</text>
+            <text x="708" y="268" fill="#16231f" font-size="11.5">• <b>消费候选队列</b>：优先审核 Memory 槽位 6 中积攒的 <code>待沉淀候选</code></text>
+            <text x="708" y="290" fill="#16231f" font-size="11.5">• <b>自动维护全局视野</b>：每次写入自动重建 <code>00-项目学习导航.md</code></text>
+            <text x="708" y="312" fill="#b45309" font-size="11.5" font-weight="700">• 彻底消除琐碎笔记，沉淀真正适合初学者的项目教材</text>
+
+            <!-- Arrows -->
+            <path d="M 246 213 L 288 213 L 288 184 L 664 184 L 664 128 L 686 128" fill="none" stroke="#0f6b56" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#skG)"/>
+            <text x="288" y="177" fill="#0b4f40" font-size="10" font-weight="700">自动 sync</text>
+
+            <path d="M 564 56 L 686 78" fill="none" stroke="#4338ca" stroke-width="2" marker-end="url(#skI)"/>
+            <path d="M 564 142 L 686 105" fill="none" stroke="#4338ca" stroke-width="2" marker-end="url(#skI)"/>
+            <path d="M 564 218 L 650 144 L 686 144" fill="none" stroke="#4338ca" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#skI)"/>
+
+            <path d="M 564 236 L 686 248" fill="none" stroke="#b45309" stroke-width="2" marker-end="url(#skA)"/>
+            <path d="M 564 306 L 686 286" fill="none" stroke="#b45309" stroke-width="1.8" marker-end="url(#skA)"/>
+            <path d="M 564 74 L 630 112 L 630 226 L 686 226" fill="none" stroke="#b45309" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#skA)"/>
+            <text x="615" y="218" fill="#92400e" font-size="9.5" font-weight="700">仅达标时</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Impact Matrix Table -->
+      <div class="card data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>受影响技能 / 模块</th>
+              <th>改造级别</th>
+              <th>现行问题</th>
+              <th>具体改造内容</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>skills/at-manage-memory/SKILL.md</code></td>
+              <td><span class="pill pill-crimson">核心重构</span></td>
+              <td>无文件结构、整篇重写、10KB 软目标形同虚设</td>
+              <td>改用 <code>memory-read</code> → <code>memory-patch</code> 槽位级 CRUD 流程；明确 6 槽位语义与 <code>ADD/UPDATE/RETIRE/RESOLVE</code> 对账规范。</td>
+            </tr>
+            <tr>
+              <td><code>skills/at-manage-library/SKILL.md</code></td>
+              <td><span class="pill pill-crimson">核心重构</span></td>
+              <td>缺少准入门禁、格式松散、无初学者导航</td>
+              <td>引入三问准入门禁 + 禁用黑名单；改用 <code>library-index</code> / <code>library-read</code> / <code>library-upsert</code> / <code>library-lint</code>，输出初学者精炼教材。</td>
+            </tr>
+            <tr>
+              <td><code>skills/at-work/SKILL.md</code></td>
+              <td><span class="pill pill-amber">重要联动</span></td>
+              <td>第 6 步要求每轮强制调用 <code>$at-manage-library</code>，导致琐碎内容灌库</td>
+              <td>收尾必调 <code>$at-manage-memory</code>（发现可沉淀方案只登记到槽位 6 候选）；改为<strong>仅当产出完整系统设计或可复用方案并通过三问门禁时</strong>才调 <code>$at-manage-library</code>。</td>
+            </tr>
+            <tr>
+              <td><code>skills/at-team-discuss/SKILL.md</code></td>
+              <td><span class="pill pill-amber">重要联动</span></td>
+              <td>会前读记忆但会后不更新任何角色记忆，跨角色共识易遗忘</td>
+              <td><code>meeting-context</code> 前自动为全员执行 <code>memory-sync</code>；会议落盘后由参会角色把影响自身的决议（<code>Dxx</code>）和跨角色依赖（<code>Rxx</code>）通过 <code>memory-patch</code> 写入各自记忆。</td>
+            </tr>
+            <tr>
+              <td><code>skills/at-review-work/SKILL.md</code></td>
+              <td><span class="pill pill-amber">重要联动</span></td>
+              <td>验收通过后未触发核心设计沉淀；退回原因未进入工作记忆</td>
+              <td>退回时提示将失败红线记入风险/决定槽位；<strong>核心模块验收归档时</strong>检查该角色的 <code>待沉淀候选</code>，在方案经验证后高质触发 <code>$at-manage-library</code>。</td>
+            </tr>
+            <tr>
+              <td><code>skills/at-publish/SKILL.md</code></td>
+              <td><span class="pill pill-sky">轻量增强</span></td>
+              <td>发版后缺少版本记忆快照与知识库巡检</td>
+              <td>正式发布成功时由脚本自动给各角色仓库打 <code>memory/vX.Y</code> Git Tag，记录版本历程一句摘要，并自动运行 <code>library-lint</code> 报告断链或待沉淀候选。</td>
+            </tr>
+            <tr>
+              <td><code>at-init-team</code> / <code>at-add-team-member</code> / <code>at-manage-workspace</code></td>
+              <td><span class="pill pill-sky">底座支撑</span></td>
+              <td><code>AT.json</code> 缺 <code>version_goals</code>；建角生成非结构化 <code>Memory.md</code>；任务流转不刷记忆</td>
+              <td>扩展 <code>init</code>/<code>set-iteration</code> 支持可选 <code>goal</code>；<code>add_member</code> 生成规范 6 槽位初始态；<code>tasks.py</code> 在建单/流转后自动钩子刷新 Zone A。</td>
+            </tr>
+            <tr>
+              <td><code>at-help</code> / <code>board</code> / <code>dev-visual</code> / <code>at-uninstall</code></td>
+              <td><span class="pill pill-emerald">生态同步</span></td>
+              <td>看板仍称“短期记忆”；技能关系索引为旧链路</td>
+              <td>看板 <code>TeamRoles.vue</code> 改称“工作记忆”并显示体积健康度；重跑 <code>$update-skills-relation</code> 刷新手册；<strong>保持 14 技能总数不变，<code>at-uninstall</code> 零破坏</strong>。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 7: Final Comparison & Phased Implementation Roadmap -->
+    <section id="roadmap" class="block">
+      <div class="sec-head">
+        <div class="sec-num">07 / Verdict Comparison &amp; Implementation Roadmap</div>
+        <h2>三代设计方案对比总结 &amp; 分阶段实施路线图</h2>
+        <p class="sec-desc">清晰对照现行实现、已否决方案与本次重构方案的核心差异；待您确认设计细节后，即可按以下 4 个阶段平滑落地实施。</p>
+      </div>
+
+      <div class="card data-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>评估维度</th>
+              <th>现行粗糙版（当前仓库）</th>
+              <th><a href="01-memory-system-design.html">已否决的设计初稿</a></th>
+              <th>本次重构方案（Memory 3.0）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b>核心模型</b></td>
+              <td>无结构纯文本自由发挥</td>
+              <td class="txt-bad">按版本逐条追加日志 + 超限后事后压缩</td>
+              <td class="txt-win">6 槽位有界工作态 RAM + 原地语义对账</td>
+            </tr>
+            <tr>
+              <td><b>体积与注意力</b></td>
+              <td class="txt-warn">10KB 软告警，易被 AI 无视</td>
+              <td class="txt-bad">28KB~100KB 锯齿膨胀，随版本数线性增长，注意力溃散</td>
+              <td class="txt-win">恒定 O(1) ≤ 6.5 KB，满额硬拒绝，永不溃散</td>
+            </tr>
+            <tr>
+              <td><b>事实准确性</b></td>
+              <td class="txt-bad">AI 手抄版本号与任务进度，易过期幻觉</td>
+              <td class="txt-warn">仅开新版头带入提示，日常条目仍易漂移</td>
+              <td class="txt-win">Zone A 100% 由脚本实时计算编译，零幻觉</td>
+            </tr>
+            <tr>
+              <td><b>Obsidian 知识库</b></td>
+              <td class="txt-bad">每轮强制评估，琐碎杂项污染严重</td>
+              <td class="txt-warn">仅在压缩时顺带联动，缺乏初学者定位与结构</td>
+              <td class="txt-win">三问准入门禁 + 仅收系统设计/可复用方案 + 自动编译学习导航</td>
+            </tr>
+            <tr>
+              <td><b>防错脚本深度</b></td>
+              <td>仅单命令 <code>memory</code>/<code>library</code> 全量读写</td>
+              <td>5 个追加/切片命令，仍依赖解析长 Markdown</td>
+              <td class="txt-win">8 个细粒度子命令 + 结构化 IR 编译 + 断链/代码锚点 Linter</td>
+            </tr>
+            <tr>
+              <td><b>技能数量复杂度</b></td>
+              <td>14 个技能</td>
+              <td class="txt-warn">增至 15 个技能（拆出 <code>record</code> + <code>compact</code>）</td>
+              <td class="txt-win">保持 14 个技能（零心智负担，卸载器零破坏）</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="roadmap-grid">
+        <div class="phase">
+          <h3>Phase 1 · 确定性引擎底座</h3>
+          <ul>
+            <li>新增 <code>memory.py</code>（IR 状态机、6 槽位编译器、4 子命令、老版自动迁移与人工修改检测）。</li>
+            <li>新增 <code>library.py</code>（三问准入校验、初学者模板编译、<code>00-项目学习导航.md</code> 自动生成、<code>library-lint</code>）。</li>
+            <li>扩展 <code>versions.py</code> 支持 <code>version_goals</code> 与发版打 Tag；在 <code>tasks.py</code> 挂载自动 <code>sync_zone_a</code> 钩子。</li>
+            <li>编写完备 Python 单元测试覆盖全部硬闸门与并发边界。</li>
+          </ul>
+        </div>
+
+        <div class="phase p2">
+          <h3>Phase 2 · 双核心技能重写</h3>
+          <ul>
+            <li>重写 <code>skills/at-manage-memory/SKILL.md</code> 与 <code>agents/openai.yaml</code>，强制走 <code>memory-read</code> → <code>memory-patch</code>。</li>
+            <li>重写 <code>skills/at-manage-library/SKILL.md</code> 与 <code>agents/openai.yaml</code>，落地三问准入门禁与初学者写作规范。</li>
+            <li>同步更新 <code>skills/at-init-team/references/commands.md</code> 全部新接口文档与请求示例。</li>
+          </ul>
+        </div>
+
+        <div class="phase p3">
+          <h3>Phase 3 · 全链路技能联动</h3>
+          <ul>
+            <li>改写 <code>at-work</code>：解除每轮强刷知识库，改为收尾更新 Memory + 候选登记。</li>
+            <li>改写 <code>at-team-discuss</code>：补齐会前全员 sync 与会后决议/依赖回写。</li>
+            <li>改写 <code>at-review-work</code> &amp; <code>at-publish</code>：接通核心设计验收晋升与版本封版 Tag/Lint。</li>
+            <li>更新 <code>at-init-team</code>、<code>at-add-team-member</code> 与 <code>at-help</code>。</li>
+          </ul>
+        </div>
+
+        <div class="phase p4">
+          <h3>Phase 4 · 看板与全量验收</h3>
+          <ul>
+            <li>微调 <code>board/src/TeamRoles.vue</code>（改称“工作记忆”、可选显示字节占比 Badge）。</li>
+            <li>运行 <code>$update-skills-relation</code> 刷新技能手册关系图与 <code>README.md</code> 说明。</li>
+            <li>跑通全部 Python / Node / Board 自动化测试，确保既有项目零丢失平滑升级。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Open Decisions Card -->
+      <div class="card" style="margin-top:18px; border-color:var(--emerald-border); background:#f7fcfa;">
+        <h3 style="font-size:0.98rem; color:var(--emerald-deep); margin-bottom:8px;">进入代码实现前，可与您确认的 3 个微调参数</h3>
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; font-size:0.85rem; color:var(--ink-2);">
+          <div><b>1. <code>Memory.md</code> 硬上限</b>：当前推荐 <code>6.5 KB</code>（决定 ≤ 12 条，风险 ≤ 6 条），您是否希望更紧（如 4.5 KB）或略宽（如 8 KB）？</div>
+          <div><b>2. Obsidian 笔记归类方式</b>：推荐保留 <code>AT_&lt;角色&gt;/{系统设计,可复用方案}/</code> 写隔离 + 根目录自动汇总 <code>00-项目学习导航.md</code>，是否符合您的 Obsidian 浏览习惯？</div>
+          <div><b>3. <code>at-work</code> 触发知识库的时机</b>：推荐默认只在 <code>at-review-work</code> 验收通过或阶段里程碑时把候选晋升入库，<code>at-work</code> 仅做候选登记（也允许用户显式调用），是否认可？</div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>AgentTeam 中长期记忆与学习知识库重构方案（Memory 3.0）</span>
+      <span>单文件离线可视化 HTML · 零外部依赖 · 点击各架构图与槽位可交互检视细节</span>
+    </footer>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. Paradigm Context Growth Chart (Interactive SVG)
+    // =========================================================================
+    const iterSlider = document.getElementById('iterSlider');
+    const roleSlider = document.getElementById('roleSlider');
+    const iterVal = document.getElementById('iterVal');
+    const roleVal = document.getElementById('roleVal');
+    const growthSvg = document.getElementById('growthChart');
+    const simSummary = document.getElementById('simSummary');
+
+    function renderGrowthChart() {
+      const N = Number(iterSlider.value);
+      const R = Number(roleSlider.value);
+      iterVal.textContent = N;
+      roleVal.textContent = R;
+
+      const W = 640, H = 245;
+      const pad = { l: 50, r: 20, t: 18, b: 32 };
+      const plotW = W - pad.l - pad.r;
+      const plotH = H - pad.t - pad.b;
+
+      // Simulate KB per role across rounds 1..N
+      const ptsFree = [];
+      const ptsRejected = [];
+      const ptsBounded = [];
+
+      let rejKb = 1.2;
+      let compactedVers = 0;
+      for (let i = 1; i <= N; i++) {
+        // Free append (~1.75 KB per round, caps visually at 105KB)
+        const freeKb = Math.min(102, 1.0 + i * 1.75);
+        ptsFree.push([i, freeKb]);
+
+        // Rejected design: grows ~1.6KB/round, every ~14 rounds or hitting 28KB compacts old version to 4.8KB
+        rejKb += 1.65;
+        if (rejKb > 28 && i >= 12) {
+          compactedVers += 1;
+          rejKb = compactedVers * 4.8 + 5.5;
+        }
+        ptsRejected.push([i, Math.min(102, rejKb)]);
+
+        // New Bounded State Machine: ramps smoothly to 3.8~5.6KB and stays strictly <= 6.5KB
+        const boundedKb = Math.min(6.2, 1.6 + 3.4 * (1 - Math.exp(-i / 6)) + 0.45 * Math.sin(i * 0.6));
+        ptsBounded.push([i, boundedKb]);
+      }
+
+      const maxY = Math.max(40, Math.ceil(ptsFree[ptsFree.length - 1][1] / 20) * 20);
+      const xOf = i => pad.l + ((i - 1) / Math.max(1, N - 1)) * plotW;
+      const yOf = kb => pad.t + plotH - (kb / maxY) * plotH;
+      const toPath = pts => pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${xOf(p[0]).toFixed(1)} ${yOf(p[1]).toFixed(1)}`).join(' ');
+
+      const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(maxY * f));
+      const gridLines = yTicks.map(v => {
+        const y = yOf(v);
+        return `<line x1="${pad.l}" y1="${y}" x2="${W - pad.r}" y2="${y}" stroke="#e5ece9" stroke-width="1"/>
+                <text x="${pad.l - 8}" y="${y + 4}" text-anchor="end" fill="#6c7f78" font-size="10.5" font-family="monospace">${v}KB</text>`;
+      }).join('');
+
+      const capY = yOf(6.5);
+      const capLine = `<line x1="${pad.l}" y1="${capY}" x2="${W - pad.r}" y2="${capY}" stroke="#0f6b56" stroke-width="1.2" stroke-dasharray="4 3"/>
+                       <text x="${W - pad.r - 4}" y="${capY - 5}" text-anchor="end" fill="#0f6b56" font-size="10" font-weight="700">6.5 KB 硬上限</text>`;
+
+      growthSvg.innerHTML = `
+        ${gridLines}
+        <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#becbc5" stroke-width="1.2"/>
+        <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#becbc5" stroke-width="1.2"/>
+        ${capLine}
+        <path d="${toPath(ptsFree)}" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="5 3"/>
+        <path d="${toPath(ptsRejected)}" fill="none" stroke="#d97706" stroke-width="2.2"/>
+        <path d="${toPath(ptsBounded)}" fill="none" stroke="#0f6b56" stroke-width="3"/>
+        <text x="${pad.l}" y="${H - 10}" fill="#6c7f78" font-size="10.5">第 1 轮</text>
+        <text x="${pad.l + plotW / 2}" y="${H - 10}" text-anchor="middle" fill="#6c7f78" font-size="10.5">开发迭代进程（轮次）</text>
+        <text x="${W - pad.r}" y="${H - 10}" text-anchor="end" fill="#6c7f78" font-size="10.5">第 ${N} 轮</text>
+      `;
+
+      const kbToTok = kb => Math.round((kb * 1024 / 3) * 1.12);
+      const lastFree = ptsFree[ptsFree.length - 1][1];
+      const lastRej = ptsRejected[ptsRejected.length - 1][1];
+      const lastBnd = ptsBounded[ptsBounded.length - 1][1];
+
+      simSummary.innerHTML = `
+        <div class="sim-metric" style="border-left:3px solid #dc2626;">
+          <span>自由追加（${R}人开会记忆负载）</span>
+          <strong style="color:#b91c1c;">${(kbToTok(lastFree) * R / 1000).toFixed(1)}k Tok <small style="font-weight:400;">(${lastFree.toFixed(0)}KB/人)</small></strong>
+        </div>
+        <div class="sim-metric" style="border-left:3px solid #d97706;">
+          <span>已否决追加压缩（${R}人开会）</span>
+          <strong style="color:#b45309;">${(kbToTok(lastRej) * R / 1000).toFixed(1)}k Tok <small style="font-weight:400;">(${lastRej.toFixed(1)}KB/人)</small></strong>
+        </div>
+        <div class="sim-metric" style="border-left:3px solid #0f6b56; background:#f2faf6;">
+          <span>新方案有界工作态（${R}人开会）</span>
+          <strong style="color:#0b4f40;">${(kbToTok(lastBnd) * R / 1000).toFixed(1)}k Tok <small style="font-weight:400;">(${lastBnd.toFixed(1)}KB/人)</small></strong>
+        </div>
+      `;
+    }
+    iterSlider.addEventListener('input', renderGrowthChart);
+    roleSlider.addEventListener('input', renderGrowthChart);
+    renderGrowthChart();
+
+    // =========================================================================
+    // 2. OSS Filter
+    // =========================================================================
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const f = btn.dataset.filter;
+        document.querySelectorAll('.oss-card').forEach(card => {
+          const cats = card.dataset.cats.split(' ');
+          card.classList.toggle('hidden', f !== 'all' && !cats.includes(f));
+        });
+      });
+    });
+
+    // =========================================================================
+    // 3. Architecture Inspector
+    // =========================================================================
+    const archData = {
+      'up-work': {
+        title: '$at-work（日常需求交付）',
+        tag: 'Layer 1 · Upstream Trigger',
+        html: `打破原先“每轮强刷知识库”导致琐碎信息污染 Obsidian 的问题：
+          <ul>
+            <li><b>开工时</b>：只读轻量 <code>Agent.md</code> + <code>Memory.md</code>（≤6.5KB，Zone A 已被脚本同步为最新真值）。</li>
+            <li><b>收尾时</b>：必调 <code>$at-manage-memory</code> 做最小槽位 Patch；若形成有学习价值的设计/方案，先登记到槽位 6 <code>待沉淀候选</code>。</li>
+            <li>仅在任务本身即产出完整架构且已验证时，才按需直接调用 <code>$at-manage-library</code>。</li>
+          </ul>`
+      },
+      'up-discuss': {
+        title: '$at-team-discuss（多角色协作会议）',
+        tag: 'Layer 1 · Multi-Agent Trigger',
+        html: `彻底解决“开会读旧记忆 + 会后共识不入记忆”的两大断点：
+          <ul>
+            <li><b>会前</b>：<code>meeting-context</code> 自动为全员执行 <code>memory-sync</code>，确保每位子 Agent 看到的都是最新状态且每人 ≤ 6.5 KB。</li>
+            <li><b>会后</b>：纪要与需求落盘后，引导各参会角色通过 <code>memory-patch</code> 将与自身相关的决议（<code>Dxx</code>）和跨角色依赖（<code>Rxx</code>）写入各自记忆。</li>
+          </ul>`
+      },
+      'up-review': {
+        title: '$at-review-work（验收与知识晋升关卡）',
+        tag: 'Layer 1 · Quality Gate',
+        html: `把“验收通过”设为 Obsidian 学习库最自然、最高质量的触发点：
+          <ul>
+            <li><b>验收退回</b>：Zone A 自动呈现最新退回事件，角色同步记入风险或工程红线。</li>
+            <li><b>验收归档</b>：若归档需求关联了核心子系统或角色 <code>待沉淀候选</code>，此时方案已验证落地，触发 <code>$at-manage-library</code> 沉淀为初学者文档。</li>
+          </ul>`
+      },
+      'up-publish': {
+        title: '$at-publish（版本封版与冷归档）',
+        tag: 'Layer 1 · Milestone Seal',
+        html: `在正式发布节点完成版本记忆封存与知识库巡检：
+          <ul>
+            <li>脚本自动在各角色仓库创建 Git 标签 <code>memory/vX.Y</code>，零成本保留该版本完整工作态快照。</li>
+            <li>自动运行 <code>library-lint</code>，核验本版本所有学习文档的 <code>[[双链]]</code> 与代码锚点是否健康。</li>
+          </ul>`
+      },
+      'up-auto': {
+        title: 'Workspace / Version 零 AI 自动钩子',
+        tag: 'Layer 1 → Layer 3 · Deterministic Hook',
+        html: `凡是确定性的项目管理命令（<code>add-tasks</code> / <code>move</code> / <code>amend</code> / <code>note</code> / <code>meeting</code> / <code>set-iteration</code>），在提交变更时内部直接调用 <code>memory.sync_zone_a()</code>，让所有角色 <code>Memory.md</code> 的上半区永远零延迟反映最新现实。`
+      },
+      'skill-memory': {
+        title: '$at-manage-memory（角色有界工作态管理）',
+        tag: 'Layer 2 · Core Skill',
+        html: `聚焦维护角色 <code>Memory.md</code> 的 <strong>Zone B 语义槽位</strong>，确保任何新会话在 3 秒内掌握角色当前工作现场与有效约束。
+          <ul>
+            <li>第一步永远先调 <code>memory-read</code>：获取脚本实时计算的 Zone A、现有 Zone B 槽位、剩余配额与<strong>过期引用提示</strong>。</li>
+            <li>仅提交增量 JSON Patch（<code>memory-patch</code>）：覆写当前焦点、增/改/退役决定、增/改/消除风险、登记待沉淀候选。</li>
+            <li>内容无实质变化时直接 <code>NOOP</code> 结束；若槽位已满，必须先淘汰或合并旧项，绝不产生膨胀。</li>
+          </ul>`
+      },
+      'skill-library': {
+        title: '$at-manage-library（初学者友好学习库编撰）',
+        tag: 'Layer 2 · Core Skill',
+        html: `专注于把经过验证的重要设计与通用解法，提炼成人类初学者 5 分钟能看懂的精炼文档：
+          <ul>
+            <li>第一步调用 <code>library-index</code> 查看全项目已有文档与本角色待沉淀候选，防止重复建文。</li>
+            <li>严格执行<strong>三问准入门禁</strong>：非完整系统设计、非可复用方案、或无初学者学习价值的琐碎事项一律拒收。</li>
+            <li>调用 <code>library-upsert</code> 传入准入凭证与结构化章节，由脚本编译标准文档并自动重建 <code>00-项目学习导航.md</code>。</li>
+          </ul>`
+      },
+      'eng-memory': {
+        title: 'memory.py（确定性记忆状态引擎）',
+        tag: 'Layer 3 · Python Stdlib Engine',
+        html: `位于 <code>skills/at-init-team/scripts/memory.py</code>，复⽤ <code>core.py</code> 文件锁与原子写：
+          <ul>
+            <li>以 <code>.memory-state.json</code> 为结构化 IR，自动合并磁盘实时真值，编译纯标准 Markdown。</li>
+            <li>硬性拦截：总字节 &gt; 6.5 KB、决定 &gt; 12 条、风险 &gt; 6 条、Markdown 标题注入、虚假需求/会议引用、人工手改冲突。</li>
+          </ul>`
+      },
+      'eng-library': {
+        title: 'library.py（学习库编译与巡检引擎）',
+        tag: 'Layer 3 · Python Stdlib Engine',
+        html: `位于 <code>skills/at-init-team/scripts/library.py</code>，彻底规范 Obsidian 笔记质量：
+          <ul>
+            <li>强校验 <code>system-design / reusable-pattern</code> 类型、准入凭证、必填学习段落与 <code>500 B ~ 12 KB</code> 篇幅红线。</li>
+            <li>每次写入自动重编项目根 <code>00-项目学习导航.md</code>（按入门→进阶分级），并回刷 <code>Memory.md</code> 槽位 6。</li>
+            <li>提供 <code>library-lint</code> 零 Token 巡检断链、重复标题与过期代码锚点。</li>
+          </ul>`
+      },
+      'tier-l1': {
+        title: 'L1 · 工作态 RAM（AT_<角色>/Memory.md）',
+        tag: 'Layer 4 · Bounded RAM',
+        html: `Agent 每次启动与开会的唯一必读记忆文件。纯标准 Markdown、恒定 ≤ 6.5 KB、无 HTML 污染，在 <code>TeamRoles.vue</code> 看板与 Git Diff 中均有极佳可读性。`
+      },
+      'tier-l2': {
+        title: 'L2 · 客观事实与冷审计层（复用既有基础设施）',
+        tag: 'Layer 4 · Cold Audit Log',
+        html: `AgentTeam 已经具备非常严谨的追加事件体系：需求事件在 <code>workspace/*/*.md</code>、会议讨论在 <code>public/meetings/*.md</code>、版本目标在 <code>AT.json</code>、记忆历史在角色 Git Log。L1 只存指向 L2 的短编号，彻底消除数据冗余与膨胀。`
+      },
+      'tier-l3': {
+        title: 'L3 · 初学者学习知识库（Obsidian Vault）',
+        tag: 'Layer 4 · Curated Learning Wiki',
+        html: `面向人类初学者设计的精炼工程知识库：根目录提供自动维护的 <code>00-项目学习导航.md</code>，各角色子目录仅保留 <code>系统设计/</code> 与 <code>可复用方案/</code>，原生支持 Obsidian 属性面板、标签与双向链接图谱。`
+      }
+    };
+
+    document.querySelectorAll('.node-clickable').forEach(node => {
+      node.addEventListener('click', () => {
+        document.querySelectorAll('.node-clickable').forEach(n => n.classList.remove('selected'));
+        node.classList.add('selected');
+        const info = archData[node.dataset.node];
+        if (!info) return;
+        document.getElementById('archTitle').textContent = info.title;
+        document.getElementById('archTag').textContent = info.tag;
+        document.getElementById('archBody').innerHTML = info.html;
+      });
+    });
+
+    // =========================================================================
+    // 4. Memory 6-Slot Anatomy Inspector
+    // =========================================================================
+    const slotInfo = {
+      s1: {
+        title: '槽位 1 · 角色态势总览（Zone A 自动同步）',
+        badges: [['权属：Python 脚本自动编译', 'pill-emerald'], ['预算：~400 B', 'pill-sky']],
+        body: `<p>让 Agent 一睁眼就知道“现在在哪个版本、项目总目标是什么、自己手里压着多少活、代码停在哪个提交”。</p>
+          <ul>
+            <li><b>单点真值来源</b>：版本与目标取自 <code>AT.json</code>（新增可选 <code>version_goals</code>），需求计数实时扫描 <code>workspace/*</code>，代码提交取自 <code>repository/</code>。</li>
+            <li><b>版本历程精简</b>：最多展示最近 3 个已发布版本的一句话里程碑；更早历史可通过 <code>memory-history</code> 按 <code>memory/vX.Y</code> 标签查阅。</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>AI 无法通过 <code>memory-patch</code> 改写本槽位，彻底根除版本号写错、任务统计不准或各角色目标打架的幻觉。'
+      },
+      s2: {
+        title: '槽位 2 · 活跃需求看板（Zone A 自动同步）',
+        badges: [['权属：Python 脚本自动编译', 'pill-emerald'], ['预算：~900 B（仅列未归档）', 'pill-sky']],
+        body: `<p>实时映射角色当前 <code>2处理中</code>、<code>3待验收</code> 和 <code>1新需求</code> 的摘要表，附最新一条事件原因。</p>
+          <ul>
+            <li><b>自动新陈代谢</b>：需求一旦移入 <code>4已归档</code>，立刻自动移出本表——永不出现“已完成任务赖在记忆里误导 Agent”的情况。</li>
+            <li><b>超多任务保护</b>：若待办超过 8 条，自动保留全部处理中/待验收，新需求只列前 5 条并标注“其余 N 项请用 list 查看”。</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>任务流转脚本 <code>tasks.py</code> 内置同步钩子，改完状态即刻更新本表，零额外 AI 消耗。'
+      },
+      s3: {
+        title: '槽位 3 · 当前工作焦点与交接现场（Zone B 原地覆写）',
+        badges: [['权属：AI 通过 focus 字段覆写', 'pill-indigo'], ['硬限：≤ 800 B（3 行结构）', 'pill-crimson']],
+        body: `<p>最核心的“跨会话断点续传”区块，借鉴 Cline <code>activeContext.md</code> 的原地状态替换思路。</p>
+          <ul>
+            <li>固定 3 个字段：<b>主攻目标</b>、<b>当前进度</b>、<b>下次开工第一步</b>（精确到文件路径或验证动作）。</li>
+            <li>每次更新<b>整体替换旧焦点</b>，绝不保留上上周的历史进度，让下次会话 1 秒无缝接手。</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>脚本校验三字段均非空且总 UTF-8 字节 ≤ 800 B，拦截 AI 往里面贴长段代码或测试日志。'
+      },
+      s4: {
+        title: '槽位 4 · 生效决定与工程约定（Zone B 语义对账）',
+        badges: [['权属：AI 增/改/退役 (Dxx)', 'pill-indigo'], ['硬限：≤ 12 条 & ≤ 2.2 KB', 'pill-crimson']],
+        body: `<p>存放“当下依然生效、且必须持续遵守”的工程规范、接口契约与会议共识。</p>
+          <ul>
+            <li><b>Mem0 式语义对账</b>：每条拥有稳定短 ID（<code>D01</code>…），支持 <code>upsert_decision</code>（原地更新替代旧结论）与 <code>retire_decision</code>（过时即退役）。</li>
+            <li><b>零矛盾保证</b>：绝不会同时出现“第 2 条说用方案 A，第 9 条说废弃方案 A 改用 B”的混淆。</li>
+            <li><b>跨版本留存</b>：只要约定在后续版本仍有效，就继续留在槽位 4；已沉淀成系统设计文档的，可精简为 1 句并指向 Obsidian 笔记。</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>超过 12 条或 2,200 B 时脚本硬拒写入，并列出最久未更新的 ID 提示合并或退役；强制校验 <code>ref</code> 引用的需求/纪要真实存在。'
+      },
+      s5: {
+        title: '槽位 5 · 活跃风险、阻塞与跨角色依赖（Zone B 消项队列）',
+        badges: [['权属：AI 增/改/消项 (Rxx)', 'pill-indigo'], ['硬限：≤ 6 条 & ≤ 1.2 KB', 'pill-crimson']],
+        body: `<p>集中管理尚未解除的技术隐患、外部阻塞和跨角色协同等待，在 <code>$at-team-discuss</code> 开会时最能迅速暴露卡点。</p>
+          <ul>
+            <li>每条写清：<b>依赖方/风险类型</b> + <b>影响对象</b> + <b>当前缓解动作</b>。</li>
+            <li>问题解决后立即用 <code>resolve_risk</code> 移除，保持风险栏只呈现真实未解事项。</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>当某条风险引用的需求已归档时，<code>memory-read</code> 自动输出 <code>stale_hints</code> 提醒 AI 检查是否可消项。'
+      },
+      s6: {
+        title: '槽位 6 · 知识库索引与待沉淀候选（双层记忆桥梁）',
+        badges: [['已沉淀：脚本自动同步', 'pill-emerald'], ['候选：AI 挂号 ≤ 3 条', 'pill-amber']],
+        body: `<p>连接 L1 工作记忆与 L3 Obsidian 学习库的轻量路由索引，践行 Claude-Mem 渐进式披露原则。</p>
+          <ul>
+            <li><b>已沉淀文档（脚本自动同步）</b>：列出本角色已入库的学习文档路径 + 一句话摘要，Agent 开工时扫一眼就知道“哪篇文档里有完整设计”，按需再去读。</li>
+            <li><b>待沉淀候选（≤ 3 条）</b>：日常 <code>$at-work</code> 中发现值得教给初学者的设计或复用方案时，先用 <code>queue_library</code> 挂号；等 <code>$at-review-work</code> 验收通过或版本里程碑时，由 <code>$at-manage-library</code> 统一审核晋升！</li>
+          </ul>`,
+        guard: '<strong>防错机制：</strong>用“先挂号、验收再晋升”彻底切断琐碎半成品直灌 Obsidian；文档入库后脚本自动清掉对应候选并刷新已沉淀列表。'
+      }
+    };
+
+    document.querySelectorAll('.md-slot').forEach(el => {
+      el.addEventListener('click', () => {
+        document.querySelectorAll('.md-slot').forEach(s => s.classList.remove('active'));
+        el.classList.add('active');
+        const info = slotInfo[el.dataset.slot];
+        if (!info) return;
+        document.getElementById('slotTitle').textContent = info.title;
+        document.getElementById('slotMeta').innerHTML = info.badges.map(([t, c]) => `<span class="pill ${c}">${t}</span>`).join('');
+        document.getElementById('slotBody').innerHTML = info.body;
+        document.getElementById('slotGuard').innerHTML = info.guard;
+      });
+    });
+
+    // =========================================================================
+    // 5. Generic Tabs Controller
+    // =========================================================================
+    document.querySelectorAll('.tabs').forEach(groupEl => {
+      const groupName = groupEl.dataset.tabGroup;
+      groupEl.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          groupEl.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          document.querySelectorAll(`.tab-panel[data-group="${groupName}"]`).forEach(panel => {
+            panel.classList.toggle('active', panel.id === btn.dataset.tab);
+          });
+        });
+      });
+    });
+
+    // =========================================================================
+    // 6. Interactive Library Admission Gate Simulator
+    // =========================================================================
+    const gateCases = [
+      {
+        title: '完成轴分离碰撞检测与贴墙转向模块（已验收）',
+        tag: '客户端 · Dev00011 归档',
+        pass: true,
+        kind: 'system-design（完整系统设计）',
+        q1: '✅ 完整核心子系统，已通过四向碰撞验收',
+        q2: '✅ 初学者可直观学到 2D 网格防穿墙与贴墙滑动的核心权衡',
+        q3: '✅ 经 library-index 检索无重复，新建《系统设计/墙体碰撞与贴墙转向设计.md》',
+        action: '准许通过 <code>library-upsert</code> 写入 Obsidian，并自动加入 <code>00-项目学习导航.md</code> 入门阶段。'
+      },
+      {
+        title: '修复坦克血条 UI 偏移 2 像素的样式 Bug',
+        tag: '客户端 · 日常修复',
+        pass: false,
+        dest: '留存 Git Commit & workspace/4已归档',
+        q1: '❌ 一次性细节微调，非完整系统设计，也无通用复用价值',
+        q2: '❌ 初学者读这类单点 Bugfix 无法建立系统性工程认知',
+        q3: '— 已被 Q1/Q2 拦截，无需查重',
+        action: '<strong>坚决拦截！</strong>不入 Obsidian，不污染学习库；仅需正常记录在需求送验证据与 Git 提交记录中。'
+      },
+      {
+        title: '总结 60Hz 固定步长主循环与渲染插值模式',
+        tag: '客户端 · 跨模块通用解法',
+        pass: true,
+        kind: 'reusable-pattern（可复用工程方案）',
+        q1: '✅ 高度通用的游戏/仿真核心工程模式，跨项目可复用',
+        q2: '✅ 5 分钟即可让初学者明白“为什么不能直接用 deltaTime 改物理坐标”',
+        q3: '✅ 新建《可复用方案/固定步长游戏主循环.md》，并与碰撞设计建立 [[双链]]',
+        action: '准许通过 <code>library-upsert</code> 入库，并在 <code>Memory.md</code> 槽位 6 自动建立一句话索引。'
+      },
+      {
+        title: '会议讨论中提出 3 套道具数值构想（尚未定稿）',
+        tag: '团队会议 · 讨论草稿',
+        pass: false,
+        dest: '留存 public/meetings/*.md',
+        q1: '❌ 尚未定型与落地验证，属于探索期草稿',
+        q2: '❌ 未验证的猜测会误导初学者',
+        q3: '— 已被 Q1 拦截',
+        action: '<strong>拦截！</strong>完整讨论过程保留在 <code>public/meetings/</code>；待最终选型落地并验收后，再将定型设计晋升入 Obsidian。'
+      },
+      {
+        title: '美术素材延期，客户端先用色块占位联调',
+        tag: '跨角色协作 · 临时阻塞',
+        pass: false,
+        dest: '写入 Memory.md 槽位 5（活跃风险）',
+        q1: '❌ 短期工作现场状态，交付后即过时',
+        q2: '❌ 对外部学习者无长期知识价值',
+        q3: '— 已被 Q1 拦截',
+        action: '<strong>拦截！</strong>通过 <code>memory-patch</code> 记入角色 <code>Memory.md</code> 槽位 5（<code>R01</code>），素材交付后立即 <code>resolve_risk</code> 移除。'
+      },
+      {
+        title: '双人模式升级，碰撞系统新增“坦克互撞弹开”逻辑',
+        tag: '客户端 · 既有模块演进',
+        pass: true,
+        kind: 'system-design（原地演进更新）',
+        q1: '✅ 核心碰撞子系统的重要架构演进，已验收',
+        q2: '✅ 补充实体间碰撞对比，让初学者看到系统如何随版本迭代',
+        q3: '⚠️ library-index 命中既有《墙体碰撞与贴墙转向设计.md》→ 不建碎片新文！',
+        action: '调用 <code>library-read</code> 读出原文档后，通过 <code>library-upsert</code> <strong>原地演进更新</strong>（带 <code>expected_sha256</code>），保持一主题一精炼长文。'
+      }
+    ];
+
+    const gateGrid = document.getElementById('gateGrid');
+    const gateVerdict = document.getElementById('gateVerdict');
+
+    function renderGateVerdict(idx) {
+      const c = gateCases[idx];
+      document.querySelectorAll('.gate-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+      gateVerdict.className = 'gate-verdict ' + (c.pass ? 'pass' : 'reject');
+      gateVerdict.innerHTML = `
+        <h4>${c.pass ? '✅ 通过三问准入门禁 → ' + c.kind : '❌ 门禁拦截：禁止写入 Obsidian → 改去：' + c.dest}</h4>
+        <div class="gate-checks">
+          <span class="pill ${c.q1.startsWith('✅') ? 'pill-emerald' : 'pill-crimson'}">Q1：${c.q1}</span>
+          <span class="pill ${c.q2.startsWith('✅') ? 'pill-emerald' : 'pill-crimson'}">Q2：${c.q2}</span>
+          <span class="pill ${c.q3.startsWith('✅') ? 'pill-emerald' : c.q3.startsWith('⚠️') ? 'pill-amber' : 'pill-sky'}">Q3：${c.q3}</span>
+        </div>
+        <p style="font-size:0.86rem; color:var(--ink-2); margin-top:6px;">${c.action}</p>
+      `;
+    }
+
+    gateGrid.innerHTML = gateCases.map((c, idx) => `
+      <button class="gate-item ${idx === 0 ? 'active' : ''}" data-idx="${idx}">
+        <strong>${c.title}</strong>
+        <span>${c.tag}</span>
+      </button>
+    `).join('');
+    gateGrid.querySelectorAll('.gate-item').forEach(btn => {
+      btn.addEventListener('click', () => renderGateVerdict(Number(btn.dataset.idx)));
+    });
+    renderGateVerdict(0);
+
+    // =========================================================================
+    // 7. Sticky Nav Scroll-Spy
+    // =========================================================================
+    const navAnchors = document.querySelectorAll('.nav-links a');
+    const pageBlocks = document.querySelectorAll('section.block');
+    window.addEventListener('scroll', () => {
+      let current = '';
+      pageBlocks.forEach(sec => {
+        if (window.scrollY >= sec.offsetTop - 110) current = sec.id;
+      });
+      navAnchors.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
+    }, { passive: true });
+  </script>
+</body>
+</html>
