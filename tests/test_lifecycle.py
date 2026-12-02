@@ -1,4 +1,4 @@
-"""Integration tests with a local bare remote, isolated vault and the actual global-style CLI."""
+"""Integration tests with a local bare remote and the actual global-style CLI."""
 
 import concurrent.futures
 import json
@@ -50,12 +50,11 @@ class ProjectFixture(unittest.TestCase):
         self.env = dict(os.environ, GIT_AUTHOR_NAME="Agent Team Test", GIT_AUTHOR_EMAIL="test@example.invalid",
                         GIT_COMMITTER_NAME="Agent Team Test", GIT_COMMITTER_EMAIL="test@example.invalid",
                         GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", PYTHONDONTWRITEBYTECODE="1")
-        self.root, self.vault = self.base / "坦克 大战", self.base / "测试库"
+        self.root = self.base / "坦克 大战"
         self.remote = self.base / "tank_war.git"
         self.root.mkdir()
-        self.vault.mkdir()
         self.git(self.base, "init", "--bare", "-b", "main", self.remote)
-        self.init = {"name": "坦克大战", "vault": str(self.vault), "remote": str(self.remote)}
+        self.init = {"name": "坦克大战", "remote": str(self.remote)}
 
     def git(self, repo, *args):
         proc = subprocess.run(["git", "-C", str(repo), *map(str, args)], capture_output=True,
@@ -171,7 +170,7 @@ class Lifecycle(ProjectFixture):
             self.assertEqual(self.git(path, "remote"), "")
             self.assertIn("Memory.md", self.git(path, "ls-files"))
             self.assertTrue((path / ".agent").is_dir())
-            self.assertTrue((self.vault / role["library"]).is_dir())
+            self.assertNotIn("library", role)
             self.assertEqual({p.name for p in (path / "workspace").iterdir()}, {NEW, ACTIVE, REVIEW, DONE})
             self.assertEqual(self.git(path / "repository/tank_war", "branch", "--show-current"), role["branch"])
             self.assertEqual(self.cli("add-member", self.role(name)), role)
@@ -292,7 +291,7 @@ class Lifecycle(ProjectFixture):
         self.assertEqual(len(self.cli("meeting", meeting)["items"]), 4)
 
         handoff = self.cli("memory-read", {"role": who})
-        self.assertEqual(handoff["content"].count("\n## "), 6)
+        self.assertEqual(handoff["content"].count("\n## "), 5)
         self.assertEqual(handoff["content"].strip(), self.git(owner_repo, "show", "HEAD:Memory.md"))
         self.assertEqual(self.git(owner_repo, "status", "--porcelain"), "")
 

@@ -1,13 +1,12 @@
-"""Knowledge candidates and verifiable references shared by memory and the personal library."""
+"""Verifiable memory references and single-line fields."""
 
 import re
 from pathlib import Path
 
-from core import digest, field, git, inside, require
+from core import field, git, inside, require
 from versions import formal_versions, history, version
 
 
-KINDS = {"system-design": "系统设计", "reusable-pattern": "可复用方案"}
 
 
 def line(data, key):
@@ -50,30 +49,3 @@ def check_ref(root, data, tasks, ref, *, milestone=False):
                 f"未登记的里程碑版本 {value}")
     else:
         raise ValueError(f"不支持的引用类型 {ref}")
-
-
-def candidate(source, raw):
-    require(isinstance(raw, dict), "候选须为对象")
-    key = line(raw, "key")
-    kind = field(raw, "kind")
-    require(kind in KINDS, f"未知候选类型 {kind}")
-    topic = line(raw, "topic")
-    require(len(topic.encode()) <= 240, "候选主题超过 240 字节")
-    identifier = "C-" + digest((source + "\n" + key).encode())[:20]
-    return {"id": identifier, "source": source, "key": key, "kind": kind, "topic": topic}
-
-
-def task_candidates(task):
-    result = {}
-    for event in task.events:
-        for item in event.get("candidates", []):
-            result[item["id"]] = item
-    return result
-
-
-def candidates(tasks, state):
-    rows = dict(state["candidates"])
-    for task in tasks.values():
-        rows.update(task_candidates(task))
-    return {key: {**row, **state["outcomes"].get(key, {"status": "pending"})}
-            for key, row in rows.items()}

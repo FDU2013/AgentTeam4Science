@@ -185,6 +185,10 @@ class Publications(ProjectFixture):
         recovered = self.cli("release", {"actor": self.pm, "actor_confirmed": True, "version": "1.0", "kind": "user",
                                          "request_id": req["request_id"]})
         self.assertFalse(recovered["existing"])
+        self.assertEqual(recovered["memory_tag"], "memory/v1.0")
+        records = json.loads(self.state.read_text(encoding="utf-8"))
+        for name, head in records[0]["memory_heads"].items():
+            self.assertEqual(self.git(self.root / ("AT_" + name), "rev-parse", "refs/tags/memory/v1.0"), head)
         self.assertFalse((self.root / ".at-state/release-pending").exists())
         self.assertEqual(len(json.loads(self.state.read_text(encoding="utf-8"))), 1)
 

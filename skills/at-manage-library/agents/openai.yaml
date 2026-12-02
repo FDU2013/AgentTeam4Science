@@ -1,4 +1,0 @@
-interface:
-  display_name: "AT_manage_library"
-  short_description: "检索角色的个人知识库，根据验收或里程碑证据编写可复用的学习文档。"
-  default_prompt: "请用 $at-manage-library 检索个人库，评估已验证的候选并整理学习笔记。"

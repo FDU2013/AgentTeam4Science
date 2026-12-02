@@ -8,7 +8,6 @@ import re
 from pathlib import Path, PureWindowsPath
 import subprocess
 import sys
-import threading
 from urllib.parse import parse_qs, unquote, urlsplit
 import webbrowser
 
@@ -17,7 +16,8 @@ sys.path.insert(0, str(HERE.parent / "skills/at-receive-message/scripts"))
 from chat_core.engine import overview
 from chat_core.store import directory, opened
 from chat_core.tasks_bridge import snapshots
-from core import dump, inside, project, read_json, require, write
+from core import dump, inside, project, require
+from project_registry import Registry
 
 LIMIT = 256 * 1024
 TEXT = set(".md .py .ts .js .mjs .vue .json .yaml .yml .txt .css .html .cs .cpp .h .ps1 .sh .toml .ini".split())
@@ -82,77 +82,6 @@ def pick_folder():
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     require(result.returncode == 0, "无法打开项目选择器，请检查本机桌面环境")
     return result.stdout.strip()
-
-
-def project_key(root):
-    return hashlib.sha256(os.path.normcase(str(root)).encode()).hexdigest()[:24]
-
-
-class Registry:
-    def __init__(self, initial=None):
-        local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local/share")
-        self.board = local / "AgentTeamBoard/projects.json"
-        self.config = local / "AgentTeamChat/projects.json"
-        self.initial = initial
-        self.guard = threading.RLock()
-        self.selected = None
-        self.picking = threading.Lock()
-
-    def state(self):
-        with self.guard:
-            own = read_json(self.config) if self.config.exists() else {}
-            board = read_json(self.board) if self.board.exists() else {}
-            paths = ([self.initial] if self.initial else []) + own.get("paths", [])
-            paths.extend(row["root"] for row in sorted(board.get("projects", []), key=lambda row: row["id"] != board.get("active")))
-            rows, unavailable = {}, {}
-            hidden = set(own.get("hidden", []))
-            for candidate in paths:
-                root = Path(candidate).resolve()
-                key = project_key(root)
-                if key in rows or key in unavailable or key in hidden:
-                    continue
-                try:
-                    data = project(root)
-                    rows[key] = {"id": key, "name": data["name"], "root": str(root)}
-                except (OSError, ValueError, KeyError, TypeError) as exc:
-                    unavailable[key] = {"id": key, "name": root.name, "root": str(root), "error": str(exc)}
-            active = self.selected or (None if self.initial else own.get("active"))
-            return {"projects": list(rows.values()), "active": active if active in rows else next(iter(rows), None),
-                    "unavailable": list(unavailable.values()),
-                    "warnings": [r["root"] + ": " + r["error"] for r in unavailable.values()]}
-
-    def select(self, key=None, folder=None):
-        with self.guard:
-            own = read_json(self.config) if self.config.exists() else {"paths": []}
-            if folder:
-                root = Path(folder).resolve()
-                project(root)
-                if str(root) not in own["paths"]:
-                    own["paths"].append(str(root))
-                key = project_key(root)
-                own["hidden"] = [k for k in own.get("hidden", []) if k != key]
-            else:
-                self.root(key)
-            self.selected = own["active"] = key
-            write(self.config, dump(own))
-            return self.state()
-
-    def remove(self, key):
-        with self.guard:
-            listing = self.state()
-            require(any(r["id"] == key for r in listing["projects"] + listing["unavailable"]), "未登记项目")
-            own = read_json(self.config) if self.config.exists() else {}
-            own["paths"] = [p for p in own.get("paths", []) if project_key(Path(p).resolve()) != key]
-            own["hidden"] = sorted(set(own.get("hidden", [])) | {key})
-            if own.get("active") == key or self.selected == key:
-                self.selected = own["active"] = None
-            write(self.config, dump(own))
-            return self.state()
-
-    def root(self, key):
-        row = next((r for r in self.state()["projects"] if r["id"] == key), None)
-        require(row, "未登记项目")
-        return Path(row["root"])
 
 
 class Handler(BaseHTTPRequestHandler):

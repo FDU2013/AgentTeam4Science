@@ -77,7 +77,7 @@ class Uninstall(unittest.TestCase):
         self.prepare()
         for command in ("inventory", "verify"):
             result = self.inspect(self.view(), command, 2)
-            self.assertEqual(len(result["rows"]), 16)
+            self.assertEqual(len(result["rows"]), 17)
             self.assertEqual(result["mcp"], "error")
             self.assertFalse(result["done"] or result["complete"])
             self.assertTrue(any("agent-team-chat" in e for e in result["errors"]))
@@ -109,7 +109,7 @@ class Uninstall(unittest.TestCase):
         self.assertFalse(self.inspect({**self.view(), "probes": probes}, "verify", 2)["complete"])
         probes["at-work"] = {"code": "SKILL_NOT_FOUND"}
         result = self.inspect({**self.view(), "probes": probes}, "verify")
-        self.assertEqual(len(result["rows"]), 16)
+        self.assertEqual(len(result["rows"]), 17)
         self.assertTrue(result["done"])
         self.assertTrue(unrelated.exists())
         self.assertFalse(self.cli("apply")["changes"])
@@ -171,7 +171,7 @@ class Uninstall(unittest.TestCase):
         previous = {p: p.read_bytes() for p in source.rglob("SKILL.md")}
         self.prepare("--codex-extra", source)
         initial = self.cli("inventory")
-        self.assertEqual(len(initial["entries"]), 16, initial["errors"])
+        self.assertEqual(len(initial["entries"]), 17, initial["errors"])
         self.assertEqual({e["action"] for e in initial["entries"]}, {"host"})
         self.assertFalse(self.cli("apply")["changes"])
         # Omitting a caller-supplied root locally cannot establish its removal on the calling client.
@@ -189,13 +189,13 @@ class Uninstall(unittest.TestCase):
         (self.codex / "config.toml").write_text('[[skills.config]]\nname = "at-work"\nenabled = false\n')
         self.prepare()
         initial = self.cli("inventory")
-        self.assertEqual(len(initial["entries"]), 10)
+        self.assertEqual(len(initial["entries"]), len(NAMES) - 6)
         self.assertTrue(all(Path(r["source"]).is_relative_to(dest) for r in initial["entries"]))
-        self.assertEqual(len(self.cli("apply")["changes"]), 10)
+        self.assertEqual(len(self.cli("apply")["changes"]), len(NAMES) - 6)
         self.assertTrue(self.cli("verify")["done"])
         self.install(dest)
-        self.assertEqual(len(self.cli("verify", expected=1)["entries"]), 16)
-        self.assertEqual(len(self.cli("apply")["changes"]), 15)
+        self.assertEqual(len(self.cli("verify", expected=1)["entries"]), 17)
+        self.assertEqual(len(self.cli("apply")["changes"]), len(NAMES) - 1)
         self.assertEqual([e["name"] for e in self.cli("verify", expected=1)["entries"]], ["at-uninstall"])
         self.assertEqual(self.cli("apply")["changes"][0]["name"], "at-uninstall")
         self.assertTrue(self.cli("verify")["done"])
@@ -237,7 +237,7 @@ class Uninstall(unittest.TestCase):
         paths = {n: dest / n / "SKILL.md" for n in NAMES}
         paths["at-work"] = project / "at-work/SKILL.md"
         self.inspect(snapshot(paths))
-        self.assertEqual(len(self.cli("apply")["changes"]), 15)
+        self.assertEqual(len(self.cli("apply")["changes"]), len(NAMES) - 1)
         paths = {n: dest / n / "SKILL.md" for n in ("at-work", "at-uninstall")}
         self.inspect(snapshot(paths), "verify", 1)
         self.assertEqual([r["name"] for r in self.cli("apply")["changes"]], ["at-work"])
@@ -247,4 +247,4 @@ class Uninstall(unittest.TestCase):
         self.assertTrue(self.inspect(snapshot({}), "verify")["done"])
         self.assertTrue((other / "SKILL.md").is_file())
         self.install(dest)
-        self.assertEqual(len(self.inspect(snapshot({n: dest/n/"SKILL.md" for n in NAMES}), "verify", 1)["entries"]), 16)
+        self.assertEqual(len(self.inspect(snapshot({n: dest/n/"SKILL.md" for n in NAMES}), "verify", 1)["entries"]), 17)

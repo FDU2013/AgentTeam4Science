@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import runpy
 import tempfile
 import sys
 
@@ -60,6 +61,9 @@ def install(dest):
         plans.append((target, files, hashes, previous))
     for target, files, hashes, previous in plans:
         metadata = {"files": hashes}
+        if target.name == "at-science-manager":
+            metadata["science_manager_version"] = runpy.run_path(str(SOURCE / target.name / "scripts/science_core/version.py"))["SCIENCE_MANAGER_VERSION"]
+            metadata["source_root"] = str(SOURCE.parent)
         if target.name == "at-start-board":
             metadata["source_root"] = str(SOURCE.parent)
         manifest_bytes = json.dumps(metadata, indent=2).encode("utf-8")
@@ -103,7 +107,7 @@ if __name__ == "__main__":
                 if shutil.which("codex"):
                     chat.register(dest)
                 else:
-                    print("16 项技能已安装。未找到 codex CLI，MCP 尚未注册。安装 CLI 后可重跑安装器，或在宿主中使用以下配置。", file=sys.stderr)
+                    print("17 项技能已安装。未找到 codex CLI，MCP 尚未注册。安装 CLI 后可重跑安装器，或在宿主中使用以下配置。", file=sys.stderr)
                     print(json.dumps({"mcpServers": {chat.NAME: chat.config(dest)}}, ensure_ascii=False, indent=2))
     except (ValueError, OSError) as ex:
         parser.exit(1, f"{ex}\n")

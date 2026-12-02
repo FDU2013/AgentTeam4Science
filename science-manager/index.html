@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>科研管理 · AgentTeam</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/markdown-it.min.js" defer></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="/" class="brand" aria-label="ScienceManager 首页"><span class="mark">∿</span>ScienceManager</a
+      ><label class="project"
+        >项目
+        <select id="project" aria-label="当前项目"></select></label
+      ><button id="pick">选择目录</button
+      ><button id="forget" title="从此工具的列表中移除项目">移除项目</button><span id="version"></span>
+    </header>
+    <div id="notice" role="status" hidden></div>
+    <div class="layout">
+      <aside>
+        <div class="library-title">
+          <h1>科研资料库</h1>
+          <button class="primary" id="create">＋ 新建</button>
+        </div>
+        <input id="search" type="search" placeholder="搜索标题、标签或编号" aria-label="搜索条目" />
+        <label>参照 Idea<select id="ref"></select></label>
+        <div class="filters">
+          <label
+            >论文排序<select id="sort">
+              <option value="time">发表时间</option>
+              <option value="citations">引用数</option>
+              <option value="stars">仓库星数</option>
+              <option value="relevance">相关程度</option>
+              <option value="risk">新颖性风险</option>
+            </select></label
+          ><label
+            >发表类型<select id="pub">
+              <option value="">全部论文</option>
+              <option value="published">正式发表</option>
+              <option value="preprint">预印本</option>
+            </select></label
+          >
+        </div>
+        <nav id="library"></nav>
+        <div class="actions">
+          <button id="matrix">对比矩阵</button>
+          <button id="trash">回收站</button>
+        </div>
+      </aside>
+      <main id="detail" aria-live="polite"></main>
+    </div>
+    <dialog id="modal">
+      <form id="form">
+        <div class="dialog-head">
+          <h2 id="dialog-title"></h2>
+          <button type="button" id="cancel" aria-label="关闭">×</button>
+        </div>
+        <div id="fields"></div>
+        <div id="form-error" role="alert"></div>
+        <footer>
+          <button type="button" id="back">取消</button><button class="primary" id="submit">保存</button>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>

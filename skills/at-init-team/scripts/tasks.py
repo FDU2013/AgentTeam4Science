@@ -6,7 +6,6 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from learning import candidate
 from versions import open_version, version
 
 from core import (STAGES, dump, field, inside, member, now, project, require, role_dir,
@@ -279,13 +278,6 @@ def change(root, request, kind):
     if actor != "用户":
         actor = member(data, actor)["name"]
     event = {"type": kind, "key": field(request, "key"), "actor": actor, "reason": field(request, "reason")}
-    if "candidates" in request:
-        require(kind == "note" or
-                (kind == "move" and request.get("to") == STAGES[2]), "候选应随需求备注或送验登记")
-        require(isinstance(request["candidates"], list), "candidates 应为数组")
-        rows = [candidate("task:" + spec["id"], item) for item in request["candidates"]]
-        require(len({c["id"] for c in rows}) == len(rows), "同一事件的候选 key 重复")
-        event["candidates"] = rows
     if kind == "move":
         before, after = field(request, "from"), field(request, "to")
         require(before in STAGES and after in STAGES and (STAGES.index(before), STAGES.index(after)) in EDGES,

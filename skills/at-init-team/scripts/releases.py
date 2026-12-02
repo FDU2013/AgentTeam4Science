@@ -8,7 +8,7 @@ from hashlib import file_digest
 from pathlib import Path
 
 import portable
-import knowledge
+import memory_workflow
 import reports
 import tasks
 from core import (STAGES, Problem, digest, dump, field, git, git_result, inside, now, project,
@@ -254,7 +254,7 @@ def release(root, request, actor):
                        bundle=folder, entry=folder + "/" + entry, files=files)
         data = project(root)
         if kind != "dev" and target not in formal_versions(past):
-            receipt.update(knowledge.capture_heads(root, data))
+            receipt.update(memory_workflow.capture_heads(root, data))
         write(prepared / "receipt.json", dump(receipt))
         prepared.rename(pending)
     return finish(root, pending, receipt, past)

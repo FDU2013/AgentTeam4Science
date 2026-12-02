@@ -1,0 +1,4 @@
+interface:
+  display_name: "AT_science_manager"
+  short_description: "管理 AT 项目的论文、Idea、托管文档、比较关系和复现实验记录。"
+  default_prompt: "请用 $at-science-manager 查看或更新当前项目的论文、Idea、比较关系和复现实验。"

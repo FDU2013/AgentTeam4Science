@@ -1,15 +1,17 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('handbook', 'board', 'chat', 'both', 'all', 'stop')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('handbook', 'board', 'chat', 'science', 'all', 'stop')][string]$Action,
     [ValidateRange(1, 65535)][int]$BoardPort = 47361,
     [ValidateRange(1, 65535)][int]$HandbookPort = 8764,
     [ValidateRange(1, 65535)][int]$ChatPort = 47362,
+    [ValidateRange(1, 65535)][int]$SciencePort = 47363,
     [switch]$FromDesktop,
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $handbook = Join-Path $root 'dev-visual\serve.py'
+$science = Join-Path $root 'science-manager\serve.py'
 $chat = Join-Path $root 'chat-visual\serve.py'
 $boardLauncher = Join-Path $root 'skills\at-start-board\scripts\start-project-board.ps1'
 
@@ -52,6 +54,7 @@ function Open-PythonViewer($Port, $App, $Script) {
 }
 
 function Open-Handbook { Open-PythonViewer $HandbookPort 'agent-team-handbook' $handbook }
+function Open-Science { Open-PythonViewer $SciencePort 'agent-team-science' $science }
 function Open-Chat { Open-PythonViewer $ChatPort 'agent-team-chat' $chat }
 
 function Open-ProjectBoard {
@@ -73,7 +76,7 @@ function Stop-AgentTeamListener($Port, $App, $Names, $CommandPattern) {
         if ($process.HasExited) { return }
         if ($health.app -ne $App -or $health.version -ne 1 -or
             $info.Name -notin $Names -or $info.CommandLine -notmatch $CommandPattern -or
-            ($App -in @('agent-team-handbook','agent-team-chat') -and $health.pid -ne $process.Id)) {
+            ($App -in @('agent-team-handbook','agent-team-chat','agent-team-science') -and $health.pid -ne $process.Id)) {
             throw "Port $Port belongs to an unverified process. It was left running."
         }
         $process.Kill()
@@ -91,16 +94,20 @@ try {
     switch ($Action) {
         'board' { Open-ProjectBoard }
         'handbook' { Open-Handbook }
+        'science' { Open-Science }
         'chat' { Open-Chat }
-        { $_ -in @('both','all') } {
+        'all' {
             $errors = @()
             try { Open-ProjectBoard } catch { $errors += $_.Exception.Message }
-            if ($Action -eq 'all') { try { Open-Chat } catch { $errors += $_.Exception.Message } }
+            try { Open-Chat } catch { $errors += $_.Exception.Message }
+            try { Open-Science } catch { $errors += $_.Exception.Message }
             try { Open-Handbook } catch { $errors += $_.Exception.Message }
             if ($errors.Count) { throw ($errors -join [Environment]::NewLine) }
         }
         'stop' {
             $errors = @()
+            try { Stop-AgentTeamListener $SciencePort 'agent-team-science' @('python.exe', 'pythonw.exe') ([regex]::Escape($science) + '(?=["\s]|$)') }
+            catch { $errors += $_.Exception.Message }
             try { Stop-AgentTeamListener $ChatPort 'agent-team-chat' @('python.exe', 'pythonw.exe') ([regex]::Escape($chat) + '(?=["\s]|$)') }
             catch { $errors += $_.Exception.Message }
             try { Stop-AgentTeamListener $HandbookPort 'agent-team-handbook' @('python.exe', 'pythonw.exe') ([regex]::Escape($handbook) + '(?=["\s]|$)') }

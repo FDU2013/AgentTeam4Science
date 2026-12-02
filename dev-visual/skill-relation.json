@@ -7,6 +7,7 @@
     "需求与验收",
     "团队会议",
     "项目发布",
+    "科研管理",
     "辅助功能"
   ],
   "skills": [
@@ -112,20 +113,23 @@
               "source": "at-work/SKILL.md"
             }
           ]
+        },
+        {
+          "target": "at-science-manager",
+          "evidence": [
+            {
+              "source": "at-work/SKILL.md",
+              "quote": "阅读有效条件和历史，科研任务可调用 `$at-science-manager` 查阅关联 Idea 和复现记录。",
+              "condition": "查阅科研任务的关联 Idea 和复现记录。"
+            }
+          ]
         }
       ]
     },
     {
       "name": "at-manage-memory",
-      "description": "维护角色的六槽位工作交接记忆，记录下次开工的焦点、生效决定、风险与跨角色依赖。",
+      "description": "维护角色的五槽位工作交接记忆，记录下次开工的焦点、生效决定、风险与跨角色依赖。",
       "document": "at-manage-memory/SKILL.md",
-      "category": "成员个人技能",
-      "next": []
-    },
-    {
-      "name": "at-manage-library",
-      "description": "在验收、阶段收口或用户指定时，为人类初学者编写有证据的系统设计与可复用方案笔记，支持按角色或全项目检索。",
-      "document": "at-manage-library/SKILL.md",
       "category": "成员个人技能",
       "next": []
     },
@@ -200,16 +204,6 @@
           ]
         },
         {
-          "target": "at-manage-library",
-          "evidence": [
-            {
-              "source": "at-review-work/SKILL.md",
-              "condition": "归档后按方案复杂程度交由验收人或所属角色执笔。",
-              "quote": "在项目根可核对完整实现和验收记录时，验收人可为简单方案调用 `$at-manage-library` 代整理。复杂子系统由需求所属角色在自己的会话调用 `$at-manage-library` 执笔，先读核心实现和验收记录。"
-            }
-          ]
-        },
-        {
           "target": "at-receive-message",
           "evidence": [
             {
@@ -226,6 +220,16 @@
               "condition": "独立验收后核销或打回。",
               "quote": "独立执行的验收由 `$at-reply-message` 结算：归档只核销，退回时根据 move 回执向需求所属角色发送原因和证据路径。",
               "source": "at-review-work/SKILL.md"
+            }
+          ]
+        },
+        {
+          "target": "at-science-manager",
+          "evidence": [
+            {
+              "source": "at-review-work/SKILL.md",
+              "quote": "归档科研需求时可调用 `$at-science-manager` 将验收证据关联到 Idea 或复现记录。",
+              "condition": "归档科研需求时登记已验收证据。"
             }
           ]
         }
@@ -254,22 +258,11 @@
       "description": "由 Agent Team 的项目负责人或获授权的管理角色按版本发布可迁移的 Windows 程序包、面向用户的离线使用指南，或迭代中的甲方项目总览，支持同版本独立修订。",
       "document": "at-publish/SKILL.md",
       "category": "项目发布",
-      "next": [
-        {
-          "target": "at-manage-library",
-          "evidence": [
-            {
-              "source": "at-publish/SKILL.md",
-              "condition": "首次正式封版或用户明确指定阶段收口时。",
-              "quote": "首次封版后按角色和发布版本调用 `$at-manage-library`，评估该版本尚待处理的候选；用户明确指定阶段收口时也可这样评估。"
-            }
-          ]
-        }
-      ]
+      "next": []
     },
     {
       "name": "at-start-board",
-      "description": "在 Windows 优先复用桌面快捷方式打开 AgentTeam 项目看板、角色通讯和技能手册。首次使用、入口缺失或打开失败时，检查并补齐依赖，生成或修复三个看板和停止服务的四个桌面快捷方式。",
+      "description": "在 Windows 优先复用桌面快捷方式打开 AgentTeam 项目看板、角色通讯、科研管理和技能手册。首次使用、入口缺失或打开失败时，检查并补齐依赖，生成或修复四个看板和停止服务的五个桌面快捷方式。",
       "document": "at-start-board/SKILL.md",
       "category": "辅助功能",
       "next": []
@@ -287,6 +280,31 @@
       "document": "at-uninstall/SKILL.md",
       "category": "辅助功能",
       "next": []
+    },
+    {
+      "name": "at-science-manager",
+      "description": "管理 AT 项目的论文、Idea、托管文档、比较关系和复现实验。用于科研建档、查询、更新和恢复。",
+      "document": "at-science-manager/SKILL.md",
+      "category": "科研管理",
+      "next": []
+    },
+    {
+      "name": "at-read-paper",
+      "description": "精读科研论文并归档至当前 AT 项目，提取带出处的结论和数据表，与项目已有 Idea 比较，交给用户复核。",
+      "document": "at-read-paper/SKILL.md",
+      "category": "科研管理",
+      "next": [
+        {
+          "target": "at-science-manager",
+          "evidence": [
+            {
+              "source": "at-read-paper/SKILL.md",
+              "quote": "1. 调用 `$at-science-manager` 搜索 DOI、arXiv 编号、标题或原始链接，确定条目 ID，必要时极简建档。",
+              "condition": "精读前查重和建档。"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

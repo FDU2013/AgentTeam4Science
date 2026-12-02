@@ -72,7 +72,7 @@ def inspect_project(start, request):
     check_path = root / "AT.json"
     try:
         data = project(root)
-        for key in ("id", "name", "vault", "team_repo", "remote"):
+        for key in ("id", "name", "team_repo", "remote"):
             field(data, key)
         require(isinstance(data.get("members"), list), "members 应为数组")
         target = data["current_version"]

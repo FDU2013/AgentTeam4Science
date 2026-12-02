@@ -1,21 +1,16 @@
-"""CLI integration of role memory, project milestones and personal learning notes."""
+"""CLI integration of role memory, project milestones."""
 
-import json
 import subprocess
 
 from pathlib import Path
 
-import library
 import memory
-from core import (STAGES, digest, dump, field, git, git_result, inside, member, read_json, require,
-                  require_repo_root, role_dir, segment, write)
-from learning import KINDS, candidates, line
+from core import STAGES, digest, git, git_result, inside, member, require, require_repo_root, role_dir
 from tasks import DISPLAY_NAME, effective, role_tasks
-from versions import context_role, formal_versions, history, version
+from versions import context_role, formal_versions, history
 
 
-COMMANDS = ("work-context", "memory-read", "memory-sync", "memory-patch", "memory-history",
-            "library-index", "library-read", "library-upsert", "library-lint")
+COMMANDS = ("work-context", "memory-read", "memory-sync", "memory-patch", "memory-history")
 MAINTENANCE_ERRORS = (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError)
 
 
@@ -29,74 +24,6 @@ def sync_roles(root, data, roles):
     return repairs
 
 
-def upsert(root, data, role, request, tasks, queue):
-    cid = request.get("resolve_candidate_id")
-    trigger = request.get("trigger", "review")
-    require(trigger in ("review", "milestone", "explicit"), "未知入库时机")
-    if cid is not None:
-        require(isinstance(cid, str) and cid in queue, "未知候选 ID")
-    kind, title = field(request, "kind"), segment(line(request, "title"))
-    require(kind in KINDS, "未知笔记类型")
-    name = f"{KINDS[kind]}/{title}.md"
-    path = library.note_path(library.folder(data, role), name)
-    signature = digest(json.dumps(request, sort_keys=True, ensure_ascii=False).encode())
-    note_key = digest((role["dir"] + "/" + name).casefold().encode())
-    pending = inside(root, ".at-state", "learning-writes", note_key + ".json")
-    job = read_json(pending) if pending.exists() else None
-    resuming = job is not None and job["signature"] == signature
-    notes, issues = library.scan(data, data["members"])
-    duplicates = [n for n in notes if n["role"] != role["name"] and n["title"].casefold() == title.casefold()]
-    if resuming and path.is_file() and path.read_bytes() == job["content"].encode():
-        content = job["content"]
-    else:
-        if job and not resuming:
-            current_hash = digest(path.read_bytes()) if path.is_file() else None
-            require("expected_sha256" in request and request["expected_sha256"] == current_hash and
-                    cid == job["request"].get("resolve_candidate_id"),
-                    f"此笔记有未完成写入，请按 {pending} 中的 request 重试或重读合并同一候选")
-        content, archived = library.prepare(root, data, role, request, tasks, notes)
-        if resuming:
-            # Dependencies have just been rechecked. Keep the original iteration in the frozen text.
-            content = job["content"]
-        if trigger == "review":
-            require(archived, "验收入库应引用已归档的需求")
-            if cid and queue[cid]["source"].startswith("task:"):
-                require(queue[cid]["source"][5:] in archived, "候选所属需求尚未验收或未被引用")
-    if cid and queue[cid]["status"] in ("published", "merged"):
-        require(queue[cid]["path"] == name, "此候选已指向另一篇笔记")
-    changed = library.check_write(path, request, content)
-    if not resuming:
-        for other in KINDS.values():
-            if other != KINDS[kind]:
-                require(not library.note_path(library.folder(data, role), f"{other}/{title}.md").exists(),
-                        f"个人库在 {other} 中已有同名笔记，请阅读原文后更新")
-        write(pending, dump({"signature": signature, "request": request, "content": content}))
-    if changed:
-        write(path, content)
-    sha = digest(content.encode())
-    result = {"path": name, "sha256": sha, "completed": ["note"], "pending": []}
-    if duplicates:
-        result["duplicate_title_warnings"] = [{"role": n["role"], "path": n["path"]} for n in duplicates]
-    if issues:
-        result["library_issues"] = issues
-    try:
-        result["navigation"] = library.rebuild(data)
-        result["completed"].append("navigation")
-    except MAINTENANCE_ERRORS as exc:
-        result["pending"].append({"retry": "library-lint", "rebuild_moc": True, "error": str(exc)})
-    try:
-        outcome = None
-        if cid and queue[cid]["status"] not in ("published", "merged"):
-            status = "merged" if request.get("expected_sha256") else "published"
-            outcome = {"id": cid, "status": status, "path": name, "reason": "已核实并写入个人库"}
-        memory.update(root, data, role, outcome=outcome)
-        result["completed"].append("memory")
-        pending.unlink()
-    except MAINTENANCE_ERRORS as exc:
-        result["pending"].append({"retry": "library-upsert", "use_original_input": True, "error": str(exc)})
-    return result
-
-
 def memory_view(root, data, role, *, view=None, if_none_match=None):
     if if_none_match is not None:
         require(isinstance(if_none_match, str) and if_none_match.strip(), "if_none_match 应为非空哈希")
@@ -106,10 +33,10 @@ def memory_view(root, data, role, *, view=None, if_none_match=None):
             and "manual_diff" not in result and "recovery" not in result
             and digest(result["content"].encode()) == state["rendered_sha256"]):
         return {"role": result["role"], "sha256": result["sha256"], "bytes": result["bytes"], "unchanged": True,
-                "candidates_total": result["candidates_total"], "stale_hints": result["stale_hints"],
-                "quota": result["quota"], "library_issues": result["library_issues"]}
+                "stale_hints": result["stale_hints"],
+                "quota": result["quota"]}
     if view == "handoff":
-        for key in ("focus", "decisions", "risks", "candidates"):
+        for key in ("focus", "decisions", "risks"):
             result.pop(key)
     return result
 
@@ -165,19 +92,12 @@ def work_context(root, data, request, start):
 
 
 def command(root, data, name, request, start):
-    if name == "library-lint":
-        return library.lint(root, data, request)
     if name == "work-context":
         return work_context(root, data, request, start)
     if name == "memory-sync" and request.get("all") is True:
         return {"pending": sync_roles(root, data, data["members"])}
     inferred = next((r["name"] for r in data["members"] if start.resolve().is_relative_to(role_dir(root, r))), None)
     identity = request.get("role", inferred)
-    if name == "library-index":
-        scope = request.get("scope", "role")
-        require(scope in ("role", "project"), "scope 须为 role 或 project")
-        if scope == "project" and identity is None:
-            return index(data, data["members"], request, {}, {})
     role = member(data, identity)
     if name == "memory-read":
         return memory_view(root, data, role, view=request.get("view"), if_none_match=request.get("if_none_match"))
@@ -187,33 +107,7 @@ def command(root, data, name, request, start):
         return memory.update(root, data, role, request)
     if name == "memory-history":
         return memory.history(root, role, request)
-    if name == "library-read":
-        return library.read(data, role, request)
-    tasks = role_tasks(root, role, repair=False)
-    queue = candidates(tasks, memory.current(root, role)[0])
-    if name == "library-upsert":
-        return upsert(root, data, role, request, tasks, queue)
-    return index(data, data["members"] if scope == "project" else [role], request, tasks, queue)
-
-
-def index(data, roles, request, tasks, queue):
-    query = request.get("query", "")
-    require(isinstance(query, str), "query 应为文本")
-    notes, issues = library.scan(data, roles)
-    matches = [n for n in notes if query.casefold() in " ".join([n["title"], n["summary"], *n["tags"]]).casefold()]
-    rows = list(queue.values())
-    if "task_id" in request:
-        rows = [r for r in rows if r["source"] == "task:" + field(request, "task_id")]
-    if query:
-        rows = [r for r in rows if query.casefold() in r["topic"].casefold()]
-    if "version" in request:
-        target = version(request["version"])
-        rows = [r for r in rows if r["source"] == "version:" + target or r.get("version") == target or
-                (r["source"].startswith("task:") and
-                 tasks[r["source"][5:]].spec["version"] == target)]
-    if not request.get("include_resolved"):
-        rows = [r for r in rows if r["status"] in memory.OPEN]
-    return {"notes": matches, "candidates": rows, "issues": issues}
+    raise ValueError("未知记忆命令")
 
 
 def capture_heads(root, data):
@@ -235,8 +129,6 @@ def seal(root, data, result):
     tag = "memory/" + result["version"]
     result["first_formal_revision"] = (sealed["kind"] == result["kind"] and
                                        sealed["revision"] == result["revision"])
-    if result["first_formal_revision"]:
-        result["candidate_review"] = [{"role": name, "version": result["version"]} for name in sealed["memory_heads"]]
     pending = []
     for name, head in sealed["memory_heads"].items():
         try:
@@ -256,7 +148,3 @@ def seal(root, data, result):
         pending.extend(sync_roles(root, data, data["members"]))
     if pending:
         result["pending_memory"] = pending
-    try:
-        result["library_health"] = library.lint(root, data, {})
-    except MAINTENANCE_ERRORS as exc:
-        result["library_health"] = {"retry": "library-lint", "error": str(exc)}

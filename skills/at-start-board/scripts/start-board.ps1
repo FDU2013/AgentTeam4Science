@@ -3,8 +3,8 @@ param(
     [ValidateRange(1, 65535)][int]$Port = 47361,
     [ValidateRange(1, 65535)][int]$HandbookPort = 8764,
     [ValidateRange(1, 65535)][int]$ChatPort = 47362,
+    [ValidateRange(1, 65535)][int]$SciencePort = 47363,
     [string]$DesktopDirectory = [Environment]::GetFolderPath('DesktopDirectory'),
-    [switch]$FromShortcut,
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
@@ -19,10 +19,5 @@ if (!$root -or !(Test-Path -LiteralPath (Join-Path $root 'tools/windows/set-desk
 }
 
 $tools = Join-Path $root 'tools/windows'
-if ($FromShortcut) {
-    # Keep older project-board shortcuts working until the next normal invocation.
-    & (Join-Path $tools 'desktop-services.ps1') board -BoardPort $Port -NoBrowser:$NoBrowser
-} else {
-    & (Join-Path $tools 'set-desktop-shortcuts.ps1') -DesktopDirectory $DesktopDirectory -BoardPort $Port -HandbookPort $HandbookPort -ChatPort $ChatPort
-    & (Join-Path $tools 'desktop-services.ps1') all -BoardPort $Port -HandbookPort $HandbookPort -ChatPort $ChatPort -NoBrowser:$NoBrowser
-}
+& (Join-Path $tools 'set-desktop-shortcuts.ps1') -DesktopDirectory $DesktopDirectory -BoardPort $Port -HandbookPort $HandbookPort -ChatPort $ChatPort -SciencePort $SciencePort
+& (Join-Path $tools 'desktop-services.ps1') all -BoardPort $Port -HandbookPort $HandbookPort -ChatPort $ChatPort -SciencePort $SciencePort -NoBrowser:$NoBrowser

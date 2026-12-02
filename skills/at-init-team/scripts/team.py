@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import memory
-from learning import KINDS, line
+from memory_refs import line
 from core import (PROJECT_FORMAT, STAGES, atomic, digest, dump, field, git, git_result, inside, lock, member,
                   project, read_json, require, require_repo_root, role_dir, save, segment, texts, write)
 from versions import context_role, version
@@ -32,8 +32,6 @@ def init(root, request):
     require(root.is_dir(), "请选择已有的空目录")
     name = segment(field(request, "name"))
     current_version = version(request.get("version", "1.0"))
-    vault = Path(field(request, "vault")).expanduser().resolve()
-    require(vault.is_dir() and not vault.is_relative_to(root), "请选择项目目录外已有的 Obsidian 库")
     remote = field(request, "remote")
     require(not remote.startswith("-"), "无效 Git 地址")
     if Path(remote).is_dir():
@@ -60,7 +58,7 @@ def init(root, request):
                 git(repo, "commit", "--allow-empty", "-m", "Initialize team repository")
                 empty_remote = True
             data = {"format": PROJECT_FORMAT, "id": str(uuid.uuid4()), "name": name, "current_version": current_version,
-                    "vault": str(vault), "team_repo": team_repo, "remote": remote, "members": []}
+                    "team_repo": team_repo, "remote": remote, "members": []}
             if "goal" in request:
                 data["version_goals"] = {current_version: line(request, "goal")}
             from chat_api import initialize
@@ -91,10 +89,8 @@ def add_member(root, request):
     focus, workflow = texts(request, "focus"), texts(request, "workflow")
     directory = "AT_" + name
     branch = "at/" + uuid.uuid5(uuid.UUID(data["id"]), name).hex[:16]
-    role = {"name": name, "dir": directory, "branch": branch,
-            "library": f"{data['name']}/{directory}"}
+    role = {"name": name, "dir": directory, "branch": branch}
     base = role_dir(root, role)
-    library = inside(Path(data["vault"]), segment(data["name"]), segment(directory))
     pending = root / ".at-state" / (branch.split("/")[1] + ".json")
     profile = (f"# {name}\n\n## 人设\n\n{persona}\n\n## 工作重点\n\n"
                + "\n".join("- " + s for s in focus) + "\n\n## 常规工作流\n\n"
@@ -108,7 +104,7 @@ def add_member(root, request):
     if pending.exists():
         require(read_json(pending) == request, "同名成员有未完成的创建操作，请使用原输入重试")
     else:
-        require(not base.exists() and not library.exists(), "角色目录或知识库目录重名")
+        require(not base.exists(), "角色目录重名")
         write(pending, dump(request))
     base.mkdir(exist_ok=True)
     if not (base / ".git").exists():
@@ -121,9 +117,6 @@ def add_member(root, request):
     keep = [inside(base, "report", ".gitkeep"), base / ".agent/.gitkeep", *(base / "workspace" / s / ".gitkeep" for s in STAGES)]
     for path in keep:
         write(path, "")
-    library.mkdir(parents=True, exist_ok=True)
-    for category in KINDS.values():
-        inside(library, category).mkdir(exist_ok=True)
     repo = inside(root, data["team_repo"])
     require_repo_root(repo)
     worktree = inside(base, "repository", repo.name)

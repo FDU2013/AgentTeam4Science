@@ -1,0 +1,4 @@
+interface:
+  display_name: "AT_read_paper"
+  short_description: "精读科研论文并归档至当前 AT 项目，提取带出处的结论与数据表并与项目 Idea 比较。"
+  default_prompt: "请用 $at-read-paper 精读这篇论文并归档到当前项目，与现有 Idea 比较后供我复核。"

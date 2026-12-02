@@ -5,10 +5,9 @@ import json
 import re
 from pathlib import Path
 
-import library
 from core import (STAGES, atomic, digest, dump, field, git, inside, now, read_json,
                   require, role_dir, save, write)
-from learning import candidate, candidates, check_ref, line
+from memory_refs import check_ref, line
 from tasks import DISPLAY_NAME, effective, referenced_tasks, role_tasks
 from versions import formal_versions, history as release_history, version
 
@@ -17,12 +16,10 @@ LIMIT = 6656
 STATE = ".memory-state.json"
 DOC = "Memory.md"
 FOCUS = {"current_goal": "主攻目标", "progress": "当前进度", "next_step": "下次第一步"}
-OPEN = ("pending", "needs_evidence")
 
 
 def initial_state():
-    return {"format": 1, "focus": {}, "decisions": {}, "risks": {}, "next": {"D": 1, "R": 1},
-            "candidates": {}, "outcomes": {}}
+    return {"format": 1, "focus": {}, "decisions": {}, "risks": {}, "next": {"D": 1, "R": 1}}
 
 
 def paths(root, role):
@@ -101,46 +98,25 @@ def view(root, data, role, state, tasks, *, previous_state=None):
         size = byte_count("\n".join(rows))
         require(size <= cap and len(rows) <= count,
                 f"{label}配额 {len(rows)}/{count} 条、{size}/{cap} 字节。请精简或合并：{[r.split(' · ')[0] for r in rows]}")
-    issues = []
-    try:
-        notes, issues = library.scan(data, [role])
-    except (ValueError, OSError) as exc:
-        notes = []
-        issues = [{"error": str(exc)}]
-    note_rows = [f"- {inline_code(n['path'])} · {md(short(n['summary'], 84))}"
-                 for n in notes if n["status"] == "active"]
-    if issues:
-        note_rows.append("- 个人库部分内容不可读取，请用 `library-lint` 核对。")
-    queue = [c for c in candidates(tasks, state).values() if c["status"] in OPEN]
-    def priority(c):
-        task = tasks.get(c["source"].removeprefix("task:"))
-        return ({3: 0, 2: 1, 1: 2, 0: 3}[task.stage] if task else 4, c["source"], c["id"])
-    queue.sort(key=priority)
-    preview = [f"- 候选 {c['id']} · {md(short(c['topic'], 90))}" for c in queue[:3]]
-    if len(queue) > 3:
-        preview.append(f"- 另有 {len(queue) - 3} 条候选，详见 `library-index`。")
-    def render(task_lines, note_lines):
+    def render(task_lines):
         blocks = [("角色概况", [*overview, f"- 最近更新：{state['updated_at']}"]), ("活跃需求", task_lines), ("当前工作焦点", focus),
-                  ("生效决定", decisions), ("风险与跨角色依赖", risks),
-                  ("个人知识索引与候选", note_lines + preview)]
+                  ("生效决定", decisions), ("风险与跨角色依赖", risks)]
         return "# " + md(role["name"]) + "的工作记忆\n\n" + "\n\n".join(
             f"## {i}. {title}\n\n" + ("\n".join(rows) or "暂无") for i, (title, rows) in enumerate(blocks, 1)) + "\n"
-    available = LIMIT - byte_count(render([], [])) - 24
-    task_lines = slice_rows(table, max(0, available * 2 // 3), "list")
-    note_lines = slice_rows(note_rows, max(0, available - byte_count("\n".join(task_lines))), "library-index")
-    rendered = render(task_lines, note_lines)
+    available = LIMIT - byte_count(render([])) - 24
+    task_lines = slice_rows(table, max(0, available), "list")
+    rendered = render(task_lines)
     if previous_state is not None and (state["rendered_sha256"] != digest(rendered.encode())
                                        or dump(state) != previous_state):
         state["updated_at"] = now()
-        rendered = render(task_lines, note_lines)
+        rendered = render(task_lines)
     require(byte_count(rendered) <= LIMIT, f"记忆超出 {byte_count(rendered) - LIMIT} 字节，请精简语义条目")
     entries = {**state["decisions"], **state["risks"]}
     sources = referenced_tasks(root, data, role, tasks, [row["ref"] for row in entries.values()])
     stale = [key for key, row in entries.items() if row["ref"].startswith("task:") and
              row["ref"][5:] in sources and sources[row["ref"][5:]].stage == 3]
-    return rendered, {"candidates_total": len(queue), "candidates": queue[:3], "stale_hints": stale,
-                      "quota": {"decisions": len(decisions), "risks": len(risks), "limit_bytes": LIMIT},
-                      "library_issues": issues}
+    return rendered, {"stale_hints": stale,
+                      "quota": {"decisions": len(decisions), "risks": len(risks), "limit_bytes": LIMIT}}
 
 
 def initialize(root, data, role):
@@ -216,7 +192,7 @@ def persist(root, role, state, rendered, token):
         recover(root, role)
 
 
-def update(root, data, role, request=None, *, outcome=None):
+def update(root, data, role, request=None):
     state, token, actual = current(root, role)
     pending = pending_file(root, role)
     if pending.exists():
@@ -256,42 +232,14 @@ def update(root, data, role, request=None, *, outcome=None):
             apply_op(root, data, role, tasks, state, op)
         if previous != dump(state):
             state["last_patch"] = signature
-    if outcome:
-        record_outcome(data, role, tasks, state, outcome)
     rendered, stats = view(root, data, role, state, tasks, previous_state=previous)
     persist(root, role, state, rendered, token)
     return {"role": role["name"], "sha256": current(root, role)[1], "bytes": byte_count(rendered), **stats}
 
 
-def record_outcome(data, role, tasks, state, op):
-    identifier = field(op, "id")
-    require(identifier in candidates(tasks, state), f"未知候选 {identifier}")
-    status = field(op, "status")
-    require(status in ("published", "merged", "needs_evidence", "dismissed"), "无效候选评估结果")
-    result = {"status": status, "reason": line(op, "reason")}
-    if status in ("published", "merged"):
-        result["path"] = field(op, "path")
-        library.read(data, role, result)
-    state["outcomes"][identifier] = result
-
-
 def apply_op(root, data, role, tasks, state, op):
     require(isinstance(op, dict), "记忆操作应为对象")
     action = field(op, "op")
-    if action == "queue_library":
-        ref = field(op, "source")
-        require(ref.startswith(("meeting:", "version:")), "需求候选请通过 note 或送验 move 随需求登记")
-        check_ref(root, data, tasks, ref, milestone=True)
-        if ref.startswith("version:"):
-            ref = "version:" + version(ref[8:])
-        row = candidate(ref, op)
-        prior = state["candidates"].get(row["id"], {})
-        row["version"] = version(ref[8:]) if ref.startswith("version:") else prior.get("version", data["current_version"])
-        state["candidates"][row["id"]] = row
-        return
-    if action == "assess_candidate":
-        record_outcome(data, role, tasks, state, op)
-        return
     groups = {"upsert_decision": ("decisions", "D"), "retire_decision": ("decisions", "D"),
               "upsert_risk": ("risks", "R"), "resolve_risk": ("risks", "R")}
     require(action in groups, f"未知记忆操作 {action}")

@@ -8,9 +8,9 @@ python -X utf8 "<已解析的 at.py 绝对路径>" <命令> --root "<工作目�
 
 | 命令 | 输入 | 结果 |
 |---|---|---|
-| init | name, vault, remote，可选 version、goal | 在空目录生成 agent-team/v3 项目，current_version 默认为 v1.0。 |
+| init | name, remote，可选 version、goal | 在空目录生成 agent-team/v3 项目，current_version 默认为 v1.0。 |
 | set-iteration | version，可另传单行 goal | 登记当前迭代，刷新各角色的版本概况。 |
-| project | 空对象 | AT.json，包括角色、分支和知识库位置。 |
+| project | 空对象 | AT.json，包括角色和分支。 |
 | help | 空对象，可指定任意工作目录 | 已安装技能目录表、项目状态、当前角色、需求明细和下一步建议。空目录和无效项目也会返回诊断；查询不写项目文件。 |
 | add-member | name, persona, focus[], workflow[] | 角色与已登记路径。 |
 | update-member | role；写入另传 content、expected_sha256 | 读取返回完整 Agent.md 与内容哈希，写入返回路径、新哈希及角色仓库提交号。已符合请求的未提交草稿保留现状，commit 返回 null。内容已写入但 Git 提交中断时可用原请求恢复。 |
@@ -26,8 +26,7 @@ python -X utf8 "<已解析的 at.py 绝对路径>" <命令> --root "<工作目�
 | report-dir | 项目根传 role，角色目录可省略 | 返回建角时创建的本机报告目录 path，可直接归档非 HTML 成果。 |
 | release-check / release | kind（bin、user 或 dev）、目标版本及相应材料 | 查看发布资格、既有修订，或交付该类别的独立修订目录。见[发布接口](../../at-publish/references/release.md)。 |
 | verify-bin | 目标版本、发行目录、EXE 入口、构建依据和功能验证参数 | 在项目外迁移启动，返回与已测试文件内容绑定的验证编号。 |
-| memory-read / memory-sync / memory-patch / memory-history | 角色记忆 | 读取、同步、更新槽位及回溯快照。详见[记忆与个人库接口](memory-library.md)。 |
-| library-index / library-read / library-upsert / library-lint | 个人学习库 | 检索、阅读、编撰与巡检。字段与示例见[记忆与个人库接口](memory-library.md)。 |
+| memory-read / memory-sync / memory-patch / memory-history | 角色记忆 | 读取、同步、更新槽位及回溯快照。详见[工作记忆接口](memory.md)。 |
 | meeting-context | 可选 host | 主持人及全部角色的档案和记忆路径。 |
 | meeting | 见下例 | 会议纪要和分派需求列表。 |
 
@@ -69,6 +68,6 @@ python -X utf8 "<已解析的 at.py 绝对路径>" <命令> --root "<工作目�
 
 ## 存储约定
 
-`AT.json` 使用 `agent-team/v3`，存放在普通项目根目录。项目锁与待重试记录在 `.at-state/`。`team_repo` 指向 `public/<远程仓库名>/`，目录名去除末尾的 `.git`。每个 `AT_<角色名>/` 都是独立的本地 Git 仓库，跟踪档案、记忆、个人技能和需求，并忽略整个 `repository/`。该目录内的 `repository/<远程仓库名>/` 是共享仓库的角色工作树，可在其旁存放其他独立仓库。跨角色分派会分别提交到各需求所属角色的仓库。各角色的 `report/` 保存本机阶段成果，Git 只跟踪目录占位。项目级程序包、用户指南、甲方总览分别保存在 `publish/bin/`、`publish/user/`、`publish/dev/`。Obsidian 笔记保存在选定库的角色子目录。
+`AT.json` 使用 `agent-team/v3`，存放在普通项目根目录。项目锁与待重试记录在 `.at-state/`。`team_repo` 指向 `public/<远程仓库名>/`，目录名去除末尾的 `.git`。每个 `AT_<角色名>/` 都是独立的本地 Git 仓库，跟踪档案、记忆、个人技能和需求，并忽略整个 `repository/`。该目录内的 `repository/<远程仓库名>/` 是共享仓库的角色工作树，可在其旁存放其他独立仓库。跨角色分派会分别提交到各需求所属角色的仓库。各角色的 `report/` 保存本机阶段成果，Git 只跟踪目录占位。项目级程序包、用户指南、甲方总览分别保存在 `publish/bin/`、`publish/user/`、`publish/dev/`。科研材料按项目保存在 public/science/。
 
 每份需求是规范 UTF-8 Markdown，包含原始 JSON 数据块与追加事件。正文中的稳定编号用于会议引用和重试。文件名如 `AT-Design00001-首领规则.md`，以成员登记的 `task_prefix`（1–24 个英文字母，项目内唯一）和角色自己的五位流水号开头。中文概括取 `summary` 或短标题，最多 40 字；脚本替换 Windows 文件名禁用字符。流转沿用原文件名。查询、说明、修订和流转可用原始 `id` 或当前文件的精确 `path`（绝对或相对项目根目录）。
