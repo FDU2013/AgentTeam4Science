@@ -109,12 +109,21 @@ async function refresh(force = false) {
   const oldWritable = version.writable;
   version = await request("/api/version-status");
   if (oldWritable !== version.writable) force = true;
-  $("version").textContent = version.writable
+  const selectedStatus = version.writable
     ? version.installed
       ? "v" + version.version
       : "网页独立模式"
     : "只读 · 请运行 python install.py";
-  $("version").className = version.writable ? "" : "warn";
+  const hostIssues = Object.entries(version.hosts || {}).flatMap(([host, copy]) => {
+    if (copy.installed && (!copy.writable || !copy.mcp_entrypoint_present))
+      return [host + " 需同步：python install.py --host " + host];
+    return [];
+  });
+  $("version").textContent = [selectedStatus, ...hostIssues].join(" · ");
+  $("version").title = Object.entries(version.hosts || {}).map(([host, copy]) =>
+    host + " · " + (copy.installed || "未安装") + " · " + copy.path
+  ).join("\n");
+  $("version").className = version.writable && !hostIssues.length ? "" : "warn";
   $("create").disabled = !version.writable || !pid;
   $("pick").disabled = false;
   $("forget").disabled = !pid;

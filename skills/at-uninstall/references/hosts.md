@@ -10,6 +10,14 @@
 
 通过注册名启动卸载时，第一次盘点应能找到实际调用的 `at-uninstall`。若启动入口或会话已知的来源与清单不符，切换到原活动服务核查后再操作。
 
+## Antigravity
+
+用 `prepare --host antigravity --cwd "<项目>" --session "<会话>"` 生成独立 runner。Antigravity 默认发现全局 `~/.gemini/config/skills`、跨宿主共享的 `~/.agents/skills` 以及项目内 `.agents`/`.agent`/`_agents`/`_agent` 下的 `skills/`；安装器默认将双 MCP 登记到 `~/.gemini/config/mcp_config.json`。使用自定义配置时 runner 从所有权标记读取原路径，也可在 prepare 时指定 `--mcp-config`。对共享入口（例如 `~/.agents/skills`）沿用 `--allow-shared` 二次确认流程。
+
+Antigravity 当前不提供类似 Codex App Server 的会话内 `skills/list` 刷新 RPC：`inventory` 阶段根据当前会话实际可见的技能列表与发现根中的真实 `SKILL.md` 路径构造快照（或 17 项逐名 `probes`）；`apply` 分离入口并注销双 MCP 后，须在**新开 Antigravity 会话**或刷新后的 Customizations / Skills 界面核对清单并生成本轮 `verify` 快照（不得沿用旧会话缓存充当复验结果；未能取得刷新后的宿主证据时如实报告“未能验证”）。
+
+`mcp_servers` 分别报告两个服务的状态。`owned` 由安装器托管，`foreign` 由用户接管，`absent` 表示宿主配置中没有此服务，`unmanaged` 表示当前宿主不由本安装器登记。卸载后核对用户的其他 MCP 和另一宿主的技能仍可用。
+
 ## DeepSeek Harness
 
 优先在原 Harness 的宿主上下文调用 runner 旁 `dsh-snapshot.mjs` 导出的 `observe(ctx, agent, session, challenge, signal)`。传入**正在处理本次请求的 agent** 和真实会话 ID，以便查询该作用域上的所有提供方。把返回值原样写为 UTF-8 JSON。文件监听刷新需要时间；仍显示上次的入口时，在下一步重新查询。
@@ -22,10 +30,10 @@
 
 | 快照字段 | 含义 |
 |---|---|
-| host、session、cwd、challenge | 发起此次查询的宿主标识（codex 或 dsh）、真实会话 ID、原工作目录和本次查询标记。Codex 使用 prepare 时的 session，默认空字符串。 |
+| host、session、cwd、challenge | 发起此次查询的宿主标识（codex、antigravity 或 dsh）、真实会话 ID、原工作目录和本次查询标记。Codex 使用 prepare 时的 session，默认空字符串。 |
 | complete | 宿主明确完成了本次发现时为 true。 |
 | skills | 宿主返回的完整注册项数组；每项含 name，以及宿主提供的 path、source、provider。 |
-| probes | DSH 工具逐名模式下替代 skills。键覆盖全部 17 个正式名称，值为含 code 和可用 path 的对象。 |
+| probes | Antigravity 或 DSH 逐名模式下替代 skills。键覆盖全部 17 个正式名称，值为含 code 和可用 path 的对象。 |
 
 DSH 可在文件系统提供方的 `customSkillDirs` 中解除单个源码扫描根；从当前配置层读出并保留其他项，等待配置重载。使用工作区或用户技能根中的链接时，只解除入口链接。用户范围的共享 `.agents/skills` 可能同时供两个宿主使用。
 

@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import runpy
 import tempfile
 import sys
@@ -88,26 +89,47 @@ def install(dest):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    parser.add_argument("--dest", type=Path, default=home / "skills")
-    parser.add_argument("--no-mcp", action="store_true", help="仅安装技能")
-    parser.add_argument("--print-mcp-config", action="store_true", help="输出其他宿主的配置并退出")
-    parser.add_argument("--host", choices=("codex", "other"), help="自定义目标目录所用宿主")
-    args = parser.parse_args()
-    dest = args.dest.resolve()
     sys.path.insert(0, str(SOURCE / "at-uninstall/scripts"))
-    import chat_registration as chat
+    import mcp_registration as registration
+
+    parser = argparse.ArgumentParser(description="安装 AgentTeam 技能和当前宿主的 stdio MCP")
+    parser.add_argument("--dest", type=Path, help="目标技能目录")
+    parser.add_argument("--no-mcp", action="store_true", help="仅安装技能")
+    parser.add_argument("--print-mcp-config", action="store_true", help="输出所选 MCP 的标准 JSON 并退出")
+    parser.add_argument("--mcp-servers", default="chat,science", help="逗号分隔的 chat、science")
+    parser.add_argument("--mcp-config", type=Path, help="Antigravity MCP 配置文件")
+    parser.add_argument("--host", default="auto", choices=("auto", "codex", "antigravity", "dsh", "other"))
+    args = parser.parse_args()
     try:
+        host = registration.select_host(args.host, args.dest)
+        if host == "other" and args.dest is None:
+            parser.error("--host other 需要 --dest")
+        dest = (args.dest or registration.home(host) / "skills").resolve()
+        names = list(dict.fromkeys("agent-team-" + n.strip() for n in args.mcp_servers.split(",")))
+        if set(names) - registration.SCRIPTS.keys():
+            parser.error("--mcp-servers 可选 chat,science")
+        if args.mcp_config and host != "antigravity":
+            parser.error("--mcp-config 适用于 --host antigravity")
         if args.print_mcp_config:
-            print(json.dumps({"mcpServers": {chat.NAME: chat.config(dest)}}, ensure_ascii=False, indent=2))
+            print(json.dumps({"mcpServers": registration.configs(dest, names)}, ensure_ascii=False, indent=2))
         else:
-            install(dest)
-            if not args.no_mcp and (args.host == "codex" or (args.host is None and dest == (home / "skills").resolve())):
-                if shutil.which("codex"):
-                    chat.register(dest)
-                else:
-                    print("17 项技能已安装。未找到 codex CLI，MCP 尚未注册。安装 CLI 后可重跑安装器，或在宿主中使用以下配置。", file=sys.stderr)
-                    print(json.dumps({"mcpServers": {chat.NAME: chat.config(dest)}}, ensure_ascii=False, indent=2))
-    except (ValueError, OSError) as ex:
+            lock_dir = (
+                registration.home(host)
+                if host in ("codex", "antigravity", "dsh") and dest.is_relative_to(registration.home(host))
+                else Path(tempfile.gettempdir())
+            )
+            lock_name = f".agentteam-skills-{hashlib.sha256(str(dest).encode()).hexdigest()[:12]}.lock"
+            with registration.locked(lock_dir, lock_name):
+                install(dest)
+            if not args.no_mcp and host == "codex" and not shutil.which("codex"):
+                print("17 项技能已安装。未找到 codex CLI，MCP 尚未注册。可在宿主中使用以下配置。", file=sys.stderr)
+                print(json.dumps({"mcpServers": registration.configs(dest, names)}, ensure_ascii=False, indent=2))
+            elif not args.no_mcp and host in ("codex", "antigravity"):
+                states = registration.manage(host, "install", dest=dest, names=names, mcp_config=args.mcp_config)
+                print(json.dumps({"host": host, "mcp_servers": states}, ensure_ascii=False))
+                if "foreign" in states.values():
+                    parser.exit(1, "已保留同名的用户自管 MCP，其余服务已分别处理。\n")
+            if args.host == "auto" and args.dest is None and host == "codex":
+                print("Antigravity 安装命令为 python install.py --host antigravity")
+    except (ValueError, OSError, subprocess.SubprocessError) as ex:
         parser.exit(1, f"{ex}\n")

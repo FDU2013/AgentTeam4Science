@@ -11,12 +11,21 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def clean_host_env(**overrides):
+    env = {
+        k: v for k, v in os.environ.items()
+        if not k.startswith(("CODEX_", "ANTIGRAVITY_", "DSH_"))
+    }
+    env.update(overrides)
+    return env
+
+
 class OfflineInstall(unittest.TestCase):
     def test_default_without_codex_and_venv_interpreter(self):
         import venv
         with tempfile.TemporaryDirectory(prefix="离线安装-") as tmp:
             base = Path(tmp)
-            env = dict(os.environ, CODEX_HOME=str(base / "home"), PATH=str(base), PYTHONUTF8="1")
+            env = clean_host_env(CODEX_HOME=str(base / "home"), PATH=str(base), PYTHONUTF8="1")
             venv.EnvBuilder(with_pip=False).create(base / "venv")
             python = base / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
             args = [str(python), "-B", str(ROOT / "install.py")]
@@ -35,7 +44,7 @@ class Registration(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="通讯安装-") as tmp:
             home = Path(tmp)/"codex"
             home.mkdir()
-            env = dict(os.environ, CODEX_HOME=str(home), PYTHONUTF8="1")
+            env = clean_host_env(CODEX_HOME=str(home), PYTHONUTF8="1")
             dest = home/"skills"
             def cmd(*args, success=True):
                 p = subprocess.run(args, cwd=tmp, env=env, capture_output=True, encoding="utf-8", timeout=35)
@@ -55,7 +64,7 @@ class Registration(unittest.TestCase):
                       "import sys; sys.path.insert(0, sys.argv[1]); import chat_registration as r; r.remove()",
                       str(dest/"at-uninstall/scripts")]
             cmd(*remove)
-            self.assertFalse(json.loads(cmd(*cli,"list","--json")))
+            self.assertEqual([s["name"] for s in json.loads(cmd(*cli,"list","--json"))], ["agent-team-science"])
             cmd(*cli,"add","agent-team-chat","--","foreign-command")
             cmd(*installer,success=False)
             cmd(*remove)

@@ -93,15 +93,15 @@ def read_view(state, evidence):
             raise ValueError("继续使用原活动客户端的新快照")
         if state["host"] == "codex":
             return codex_view(state["cwd"], state["extra"], state["socket"])
-        raise ValueError("请提供当前 DeepSeek Harness 会话的新快照或逐名查询记录")
+        raise ValueError("请提供当前宿主会话的新快照或逐名查询记录")
     data = json.loads(evidence.read_text(encoding="utf-8-sig"))
     if (not isinstance(data, dict) or any(data.get(k) != state[k] for k in ("challenge", "host", "session"))
             or not Path(data["cwd"]).is_absolute()
             or Path(data["cwd"]).resolve() != Path(state["cwd"])):
         raise ValueError("快照与本次查询、原宿主会话或工作目录不符")
     if "probes" in data:
-        if state["host"] != "dsh" or set(data["probes"]) != set(NAMES):
-            raise ValueError("需要当前 DSH 会话的全部逐名查询结果")
+        if state["host"] not in ("dsh", "antigravity") or set(data["probes"]) != set(NAMES):
+            raise ValueError("需要当前宿主会话的全部逐名查询结果")
         rows = []
         for name, probe in data["probes"].items():
             code = probe["code"]

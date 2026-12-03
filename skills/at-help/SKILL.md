@@ -5,7 +5,7 @@ description: 列出 Agent Team 全系列技能，并根据当前目录、登记�
 
 # AT_help
 
-角色工作记忆按五个槽位组织。科研论文和 Idea 按项目检索，精读通过网页复核。
+角色工作记忆按五个槽位组织。科研论文和 Idea 通过 `agent-team-science` MCP 按项目检索，精读通过网页复核。
 
 从当前目录或用户指定的目录运行 `python -B -X utf8 "<本技能目录>/../at-init-team/scripts/at.py" help --root "<目录>"`。入口只读，也适用于尚无 AT.json 的目录。
 

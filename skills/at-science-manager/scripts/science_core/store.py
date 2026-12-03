@@ -7,7 +7,7 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from core import lock, project
+from core import lock, project, project_root
 from .schema import Problem, now, require, safe
 from .version import SCHEMA, SCIENCE_MANAGER_VERSION
 
@@ -87,6 +87,7 @@ def recover(base, stage):
 
 
 def directory(root):
+    root = project_root(root)
     data = project(root)
     name = "at-science" if Path(data["team_repo"]).name.casefold() == "science" else "science"
     return safe(root, "public/" + name)

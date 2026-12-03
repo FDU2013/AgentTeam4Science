@@ -1,10 +1,12 @@
 import json
 import shutil
+import time
 import uuid
 from datetime import date
 from pathlib import Path
 
 from . import launch, locks
+from core import project_root
 from .assets import bundle_digest, ingest
 from .schema import PROTECTED, RISK, Problem, check, groups_for, merge, new, now, require, safe, token
 from .store import (
@@ -116,7 +118,7 @@ def run_record(e, q, actor):
 def relation(base, op, q, actor, human):
     g = graph(base)
     if "expected_graph_revision" in q and q["expected_graph_revision"] != g["revision"]:
-        raise Problem("关系图已变更", "REVISION_CONFLICT", 409)
+        raise Problem("关系图已变更", "REVISION_CONFLICT", 409, revision=g["revision"])
     rows = g["relations"]
     if op == "link":
         a, b = q["source_id"], q["target_id"]
@@ -176,7 +178,6 @@ def recycle(base, op, q, actor, human):
     g = graph(base)
     if op == "delete":
         e = get(base, q["id"])
-        locks.guard(base, e, q, human)
         eid = e["id"]
         affected = [r for r in g["relations"] if eid in (r["source_id"], r["target_id"])]
         folder = safe(base, "assets/" + eid)
@@ -189,7 +190,11 @@ def recycle(base, op, q, actor, human):
             external_paths_untouched=[e["workspace"]["dir"]] if e["workspace"]["dir"] else [],
         )
         if q.get("dry_run"):
+            lease = locks.active(base, eid)
+            if lease:
+                info["active_lease_remaining"] = max(0, round(lease["expires_at"] - time.time()))
             return info
+        locks.guard(base, e, q, human)
         tid = "TRASH-" + uuid.uuid4().hex
         info.update(trash_id=tid, deleted_at=now(), deleted_by=actor)
         with transaction(base) as tx:
@@ -248,9 +253,10 @@ def recycle(base, op, q, actor, human):
 
 
 def execute(root, op, q, *, human=False):
-    root = Path(root).resolve()
+    root = project_root(Path(root))
     require(isinstance(q, dict), "需要 JSON 对象")
-    require(op in CLI or human, "命令不可用")
+    if not human and op not in CLI:
+        raise Problem("仅限网页人工操作", "FORBIDDEN", 403)
     actor = "human:web" if human else "skill:" + str(q.get("skill", "at-science-manager"))
     with opened(root, op not in READ and not (op == "delete" and q.get("dry_run"))) as base:
         if op in ("list", "search", "snapshot", "lint"):
@@ -334,12 +340,17 @@ def execute(root, op, q, *, human=False):
                             continue
                         issues.append(f"孤儿托管文件 {rel_p}")
                 return {"entries": len(rows), "issues": issues}
-            return [
+            needle = str(q.get("query", "")).casefold()
+            matches = [
                 e
                 for e in rows
                 if (not q.get("kind") or e["kind"] == q["kind"])
-                and str(q.get("query", "")).casefold() in json.dumps(e, ensure_ascii=False).casefold()
+                and (not needle or needle in json.dumps(e, ensure_ascii=False).casefold())
             ]
+            if q.get("query_view"):
+                from .views import query_view
+                return query_view(root, base, matches, q)
+            return matches
         manifest = safe(base, "manifest.json")
         if op == "init":
             if not manifest.exists():
@@ -349,8 +360,11 @@ def execute(root, op, q, *, human=False):
             return {"directory": str(base), "manifest": read(manifest)}
         if op == "show":
             e = get(base, q["id"])
-            if q.get("relations") or q.get("history"):
+            if q.get("relations") or q.get("history") or q.get("resolved_assets"):
                 view = {"entry": e}
+                if q.get("resolved_assets"):
+                    from .views import resolved_assets
+                    view["resolved_assets"] = resolved_assets(base, e)
                 if q.get("relations"):
                     g = graph(base)
                     view.update(

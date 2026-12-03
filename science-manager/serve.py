@@ -27,7 +27,7 @@ from chat_core.tasks_bridge import snapshots
 from science_core import engine
 from science_core.schema import Problem, require, safe, token
 from science_core.store import encode, get, opened, read
-from science_core.version import default_skill_dir, installed_status
+from science_core.version import installed_status
 
 CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 SUMMARY = (
@@ -389,7 +389,7 @@ def main():
     parser.add_argument("--project", type=Path)
     parser.add_argument("--strict-port", action="store_true")
     parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--skill-dir", type=Path, default=default_skill_dir())
+    parser.add_argument("--skill-dir", type=Path, help="用于网页写入版本校验的技能副本")
     args = parser.parse_args()
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

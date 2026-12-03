@@ -9,8 +9,27 @@ SCIENCE_MANAGER_VERSION = "1.0.0"
 SCHEMA = "science-manager/v2"
 
 
+def host_skill_dirs():
+    roots = {"codex": Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"),
+             "antigravity": Path(os.environ.get("ANTIGRAVITY_CONFIG_HOME") or Path.home() / ".gemini/config")}
+    paths = {}
+    for host, folder in roots.items():
+        dest = folder / "skills"
+        marker = folder / "agent-team-mcp-install.json"
+        if marker.is_file():
+            try:
+                data = json.loads(marker.read_text(encoding="utf-8-sig"))
+                if data["host"] == host and Path(data["skills_dest"]).is_absolute():
+                    dest = Path(data["skills_dest"])
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        paths[host] = dest / "at-science-manager"
+    return paths
+
+
 def default_skill_dir():
-    return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "skills/at-science-manager"
+    paths = host_skill_dirs()
+    return next((p for p in paths.values() if (p / "SKILL.md").is_file()), paths["codex"])
 
 
 def read_version_literal(path):
@@ -29,7 +48,7 @@ def read_version_literal(path):
     return values[0]
 
 
-def installed_status(skill):
+def copy_status(skill):
     skill = Path(skill)
     if (skill / "at-science-manager").is_dir():
         skill = skill / "at-science-manager"
@@ -39,6 +58,9 @@ def installed_status(skill):
     if skill.exists():
         try:
             marker = json.loads((skill / ".agentteam-install.json").read_text(encoding="utf-8-sig"))
+            # Uninstall detaches SKILL.md but intentionally keeps scripts for the boards.
+            if "SKILL.md" in marker.get("files", {}) and not (skill / "SKILL.md").is_file():
+                return {"version": source_version, "installed": None, "writable": True}
             installed = read_version_literal(skill / "scripts/science_core/version.py")
             consistent = installed == marker["science_manager_version"]
             src_root = marker.get("source_root")
@@ -54,3 +76,31 @@ def installed_status(skill):
         "installed": installed,
         "writable": consistent and installed in (None, source_version) and SCIENCE_MANAGER_VERSION == source_version,
     }
+
+
+def installed_status(skill=None):
+    paths = host_skill_dirs()
+    hosts = {}
+    for host, path in paths.items():
+        status = copy_status(path)
+        hosts[host] = {**status, "path": str(path), "mcp_entrypoint_present":
+                       status["installed"] is not None and (path / "scripts/sm_mcp.py").is_file()}
+    if skill is None:
+        installed_hosts = [h for h, s in hosts.items() if s["installed"] is not None]
+        unwritable = [h for h in installed_hosts if not hosts[h]["writable"]]
+        if unwritable:
+            active = unwritable[0]
+            status = {**hosts[active], "writable": False}
+        elif installed_hosts:
+            active = installed_hosts[0]
+            status = hosts[active]
+        else:
+            active = None
+            status = copy_status(paths["codex"])
+        return {**status, "active_host": active, "hosts": hosts}
+    selected = Path(skill).resolve()
+    if (selected / "at-science-manager").is_dir():
+        selected = selected / "at-science-manager"
+    active = next((h for h, p in paths.items() if p.resolve() == selected), None)
+    status = hosts[active] if active else copy_status(selected)
+    return {**status, "active_host": active, "hosts": hosts}

@@ -40,7 +40,7 @@ def fixture_pdf():
     os.environ.get("AT_SCIENCE_PLAYWRIGHT"), "set AT_SCIENCE_PLAYWRIGHT to a local Playwright package"
 )
 class Browser(unittest.TestCase):
-    def test_review_from_installed_cli(self):
+    def test_review_from_installed_mcp(self):
         with tempfile.TemporaryDirectory(prefix="science-browser-") as tmp:
             folder = Path(tmp)
             project = folder / "科研 项目"

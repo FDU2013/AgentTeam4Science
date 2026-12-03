@@ -8,6 +8,7 @@ import stat
 import uuid
 
 from catalogs import NAMES
+from mcp_registration import home as host_home, read
 
 
 def locations(host, cwd):
@@ -21,7 +22,22 @@ def locations(host, cwd):
     dsh = [project / ".dsh/skills", project / ".agents/skills",
            Path(os.environ.get("DSH_HOME") or home / ".dsh") / "skills",
            Path(os.environ.get("DSH_AGENTS_HOME") or home / ".agents") / "skills"]
-    return (codex, dsh) if host == "codex" else (dsh, codex)
+    antigravity = [host_home("antigravity") / "skills", home / ".agents/skills"]
+    for parent in (cwd, *cwd.parents):
+        antigravity.extend(parent / alias / "skills" for alias in (".agents", ".agent", "_agents", "_agent"))
+        if parent == project:
+            break
+    roots = {"codex": codex, "antigravity": antigravity, "dsh": dsh}
+    for managed in ("codex", "antigravity"):
+        try:
+            marker = read(host_home(managed) / "agent-team-mcp-install.json", {})
+        except (OSError, ValueError):
+            if host == managed:
+                raise
+            continue
+        if isinstance(marker, dict) and marker.get("skills_dest"):
+            roots[managed].append(Path(marker["skills_dest"]))
+    return roots[host], [p for name, paths in roots.items() if name != host for p in paths]
 
 
 def is_link(path):

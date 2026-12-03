@@ -6,7 +6,7 @@ AgentTeam4Science 面向计算机科学研究。本仓库 fork 自 [main-frame-z
 
 科研管理工具的实施与验收说明见[ScienceManager 实施与验收](docs/science-manager/implementation-plan.md)。
 
-## 在 Windows 上获取 17 个技能、角色通讯 MCP 和四个看板
+## 在 Windows 上获取 17 个技能、两个 MCP 和四个看板
 
 准备好 Git 和 Python 3.11 或更新版本，在 PowerShell 中克隆仓库并为 Codex 安装技能。项目看板另需 Node.js 22.12 或更新版本和 npm，首次启动会联网下载依赖并构建页面。单独浏览技能手册只需 Python。
 
@@ -28,9 +28,13 @@ python install.py
 
 只想浏览看板时，可在克隆后直接使用表中的仓库入口。要更新技能，在克隆目录运行 `git pull --ff-only`，再运行 `python install.py`。安装器默认使用 `$CODEX_HOME/skills`，未设置该变量时使用 `~/.codex/skills`。自定义安装位置使用 `python install.py --dest "D:\指定目录\skills"`，更新时沿用同一命令。
 
-## 角色通讯
+## 为当前宿主安装 MCP
 
-默认安装向 Codex 登记本地 stdio MCP `agent-team-chat`。缺少 Codex CLI 时，安装器会保留已安装技能并打印可复制的 MCP 配置。仅安装技能用 `python install.py --no-mcp`，其他宿主可用 `python install.py --dest "<技能目录>" --print-mcp-config` 输出配置。自定义 Codex 安装目录可传 `--host codex` 注册。卸载时核验本安装器登记的 MCP。
+`python install.py --host codex` 安装 17 个技能，登记角色通讯 `agent-team-chat` 和科研管理 `agent-team-science`。`python install.py --host antigravity` 将技能安装到 `~/.gemini/config/skills`，把两个服务合并到 `~/.gemini/config/mcp_config.json`。可用 `ANTIGRAVITY_CONFIG_HOME` 或 `--dest`、`--mcp-config` 指定 Antigravity 安装位置。两个宿主分别维护安装记录，可以同时使用同一项目。
+
+省略 `--host` 时，安装器根据目标目录、宿主环境判定；普通终端默认 Codex，自定义的未知技能目录只安装技能。缺少 Codex CLI 时输出可复制的配置。仅装技能用 `--no-mcp`，其他宿主可用 `python install.py --dest "<技能目录>" --print-mcp-config` 输出 JSON。追加 `--mcp-servers science` 可只选择科研服务。升级在原位置重跑安装器，卸载用 `$at-uninstall` 逐项核验两个服务。
+
+## 角色通讯
 
 工程师送验后，验收人开工即可看到需求群中的定向提醒。验收通过后核销；退回时将原因和证据路径发给工程师。每名接收者有自己的待办状态。直接双击 [HTML 入口](chat-visual/index.html) 可选择项目目录。通过 [本机服务](chat-visual/serve.py) 启动还可切换项目并自动刷新。
 
@@ -38,7 +42,7 @@ python install.py
 
 打开科研管理，选择含 `AT.json` 的项目。论文有标题、链接或 PDF 即可录入，Idea 可从一句话开始。使用 `$at-read-paper` 生成带出处的精读材料，使用 `$at-science-manager` 查询文献、记录实验或比较 Idea。在网页中核对资料、保存复核意见并锁定已确认的区块。
 
-PDF、精读文档和数据表归档在项目 `public/science/`，团队仓库名为 science 时使用 `public/at-science/`。复现代码仓按路径引用。在网页内选中“资料与数据表”可阅读原文或定位托管正本。升级后运行安装器使网页与技能版本一致。[实施与验收](docs/science-manager/implementation-plan.md) · [科研 CLI](skills/at-science-manager/references/commands.md)
+PDF、精读文档和数据表归档在项目 `public/science/`，团队仓库名为 science 时使用 `public/at-science/`。复现代码仓按路径引用。在网页内选中“资料与数据表”可阅读原文或定位托管正本。升级后运行安装器使网页与技能版本一致。[实施与验收](docs/science-manager/implementation-plan.md) · [科研 MCP 与 CLI 参考](skills/at-science-manager/references/commands.md)
 
 ## 角色工作记忆
 
@@ -46,7 +50,7 @@ PDF、精读文档和数据表归档在项目 `public/science/`，团队仓库�
 
 ## 从 Agent 卸载
 
-在 Codex 输入 `$at-uninstall`，在 DeepSeek Harness 输入 `/at-uninstall`。若要将这套技能安装到 Harness 私有用户目录，可用 `python install.py --dest "$env:USERPROFILE\.dsh\skills"`；自定义 DSH_HOME 时改用其 skills 子目录。
+在 Codex 或 Antigravity 输入 `$at-uninstall`，在 DeepSeek Harness 输入 `/at-uninstall`。若要将这套技能安装到 Harness 私有用户目录，可用 `python install.py --dest "$env:USERPROFILE\.dsh\skills"`；自定义 DSH_HOME 时改用其 skills 子目录。
 
 卸载默认只处理当前宿主。Agent 会先列出全部 17 项，解除实际注册入口，最后注销卸载技能自身，再逐名报告原宿主清单的查询结果。下载的 Git 仓库、项目和看板运行资源可继续保留。重新安装时运行原安装命令。
 

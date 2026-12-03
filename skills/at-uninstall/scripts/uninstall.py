@@ -11,7 +11,8 @@ import sys
 import tempfile
 import uuid
 
-import chat_registration
+import mcp_registration
+import subprocess
 from catalogs import NAMES, read_view
 from entries import detach, find_entries, inside_registration_roots, link_or_file, locations, shared_with
 
@@ -44,6 +45,7 @@ def run_lock():
 
 def prepare(args):
     cwd = args.cwd.resolve(strict=True)
+    args.host = mcp_registration.select_host(args.host)
     if not cwd.is_dir() or (args.host == "dsh" and not args.session):
         raise ValueError("请指定原工作目录，DSH 还需指定当前会话 ID")
     roots, other = locations(args.host, cwd)
@@ -53,12 +55,13 @@ def prepare(args):
     if any(temp.is_relative_to(p.resolve()) for p in roots + other):
         raise ValueError("请选择技能发现目录以外的 TEMP 目录")
     run = Path(tempfile.mkdtemp(prefix="at-uninstall-", dir=temp))
-    for name in ("uninstall.py", "catalogs.py", "entries.py", "chat_registration.py", "dsh-snapshot.mjs"):
+    for name in ("uninstall.py", "catalogs.py", "entries.py", "mcp_registration.py", "dsh-snapshot.mjs"):
         shutil.copyfile(HERE / name, run / name)
     state = {"host": args.host, "session": args.session or "", "cwd": str(cwd), "roots": list(map(str, roots)),
              "other": list(map(str, other)), "extra": [str(p.absolute()) for p in args.codex_extra],
              "challenge": uuid.uuid4().hex, "phase": "inventory", "names": list(NAMES), "socket": args.codex_socket,
-             "host_home": str(roots[0]) if args.host == "codex" else str(Path(os.environ.get("DSH_HOME") or Path.home() / ".dsh").resolve()),
+             "host_home": str(mcp_registration.home(args.host)),
+             "mcp_config": str(mcp_registration.antigravity_config(args.mcp_config)) if args.host == "antigravity" else None,
              "observed": {}, "pending": [], "changes": []}
     write_json(run / "run.json", state)
     return {"runner": str(run / "uninstall.py"), "challenge": state["challenge"], "names": list(NAMES)}
@@ -112,19 +115,19 @@ def inspect(state, args):
             status = "原本未注册，已验证"
         rows.append({"name": name, "before": state["observed"].get(name, []), "after": sources, "status": status})
     try:
-        mcp = chat_registration.status() if state["host"] == "codex" else "unmanaged"
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        mcp = "error"
+        services = mcp_registration.manage(state["host"], mcp_config=state.get("mcp_config"))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        services = dict.fromkeys(mcp_registration.SCRIPTS, "error")
         view["complete"] = False
-        view.setdefault("errors", []).append(f"agent-team-chat: {exc}")
-    done = view["complete"] and not entries and mcp != "owned"
+        view.setdefault("errors", []).append(f"agent-team-chat / agent-team-science: {exc}")
+    done = view["complete"] and not entries and "owned" not in services.values()
     if view["complete"]:
         state["pending"] = entries
         state["phase"] = "done" if done else "apply"
     state["challenge"] = uuid.uuid4().hex
     write_json(STATE, state)
     return {"host": state["host"], "cwd": state["cwd"], "session": state["session"],
-            "mcp": mcp, "verified": args.command == "verify", "done": done, "complete": view["complete"],
+            "mcp": services["agent-team-chat"], "mcp_servers": services, "verified": args.command == "verify", "done": done, "complete": view["complete"],
             "errors": view.get("errors"), "rows": rows,
             "entries": [{k: v for k, v in row.items() if k != "fingerprint"} for row in entries],
             "challenge": state["challenge"]}
@@ -135,14 +138,12 @@ def apply(state, args):
         return {"changes": [], "message": "已完成；可再次 verify"}
     if state["phase"] != "apply":
         raise ValueError("请先取得原宿主完整的新清单，再处理登记入口")
-    if state["host"] == "codex":
-        try:
-            chat_registration.remove()
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            state["phase"] = "observe"
-            write_json(STATE, state)
-            return {"changes": [], "complete": False, "done": False, "mcp": "error",
-                    "errors": [f"agent-team-chat: {exc}"]}
+    try:
+        services = mcp_registration.manage(state["host"], "remove", mcp_config=state.get("mcp_config"))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        state["phase"] = "observe"
+        write_json(STATE, state)
+        return {"changes": [], "complete": False, "done": False, "mcp": "error", "errors": [str(exc)]}
     pending = state["pending"]
     others = any(row["name"] != "at-uninstall" for row in pending)
     state["phase"] = "observe"
@@ -173,14 +174,15 @@ def apply(state, args):
             changed.append(change)
         except (ValueError, OSError, KeyError) as exc:
             remaining.append({"name": row["name"], "source": str(path), "reason": str(exc)})
-    return {"changes": changed, "remaining": remaining, "next": "verify", "challenge": state["challenge"]}
+    return {"changes": changed, "remaining": remaining, "next": "verify", "challenge": state["challenge"], "mcp_servers": services}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("prepare")
-    start.add_argument("--host", choices=("codex", "dsh"), required=True)
+    start.add_argument("--host", choices=("auto", "codex", "antigravity", "dsh"), default="auto")
+    start.add_argument("--mcp-config", type=Path, help="Antigravity MCP 配置文件")
     start.add_argument("--cwd", type=Path, required=True)
     start.add_argument("--session")
     start.add_argument("--root", type=Path, action="append", default=[])
@@ -201,10 +203,7 @@ def main():
         raise ValueError("请从 prepare 返回的独立 runner 继续")
     with run_lock():
         state = json.loads(STATE.read_text(encoding="utf-8"))
-        if state["host"] == "codex":
-            current_home = locations("codex", Path(state["cwd"]))[0][0].absolute()
-        else:
-            current_home = Path(os.environ.get("DSH_HOME") or Path.home() / ".dsh").resolve()
+        current_home = mcp_registration.home(state["host"])
         if current_home != Path(state["host_home"]):
             raise ValueError("当前宿主配置目录已改变，请在原配置环境中复查")
         return apply(state, args) if args.command == "apply" else inspect(state, args)

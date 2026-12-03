@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "at-init-team/scripts"))
 from science_core.engine import CLI, execute
 from science_core.version import default_skill_dir, installed_status
 
@@ -41,10 +40,16 @@ def main():
         value = execute(root, command, data)
         if command == "lint":
             own = HERE.parent
-            selected = own if (own / ".agentteam-install.json").exists() else default_skill_dir()
-            value["version_status"] = installed_status(selected)
-            if not value["version_status"]["writable"]:
+            selected = own if (own / ".agentteam-install.json").exists() else None
+            status = installed_status(selected)
+            value["version_status"] = status
+            if not status["writable"]:
                 value["issues"].append("已安装技能版本与内核不一致")
+            for host, copy in status["hosts"].items():
+                if copy["installed"] and (not copy["writable"] or not copy["mcp_entrypoint_present"]):
+                    msg = f"{host} 科研技能需要同步：python install.py --host {host}"
+                    if msg not in value["issues"]:
+                        value["issues"].append(msg)
         result = {"ok": True, "result": value}
     except (ValueError, OSError, TypeError, KeyError, AttributeError) as exc:
         result = {

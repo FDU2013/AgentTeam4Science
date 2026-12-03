@@ -276,7 +276,7 @@
     },
     {
       "name": "at-uninstall",
-      "description": "从当前 Codex 或 DeepSeek Harness 注销 AgentTeam 全系列技能，刷新宿主清单逐名验收，包括卸载自身。用户明确要卸载本套技能时使用。",
+      "description": "从当前 Codex、Antigravity 或 DeepSeek Harness 注销 AgentTeam 全系列技能，刷新宿主清单逐名验收，包括卸载自身。用户明确要卸载本套技能时使用。",
       "document": "at-uninstall/SKILL.md",
       "category": "辅助功能",
       "next": []
@@ -299,8 +299,8 @@
           "evidence": [
             {
               "source": "at-read-paper/SKILL.md",
-              "quote": "1. 调用 `$at-science-manager` 搜索 DOI、arXiv 编号、标题或原始链接，确定条目 ID，必要时极简建档。",
-              "condition": "精读前查重和建档。"
+              "quote": "宿主未挂载科研 MCP 时，调用 `$at-science-manager` 使用其 CLI 兜底完成相同的归档步骤。",
+              "condition": "宿主未挂载科研 MCP，需要使用 CLI 完成归档。"
             }
           ]
         }
