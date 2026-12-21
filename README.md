@@ -34,6 +34,17 @@ python install.py
 
 省略 `--host` 时，安装器根据目标目录、宿主环境判定；普通终端默认 Codex，自定义的未知技能目录只安装技能。缺少 Codex CLI 时输出可复制的配置。仅装技能用 `--no-mcp`，其他宿主可用 `python install.py --dest "<技能目录>" --print-mcp-config` 输出 JSON。追加 `--mcp-servers science` 可只选择科研服务。升级在原位置重跑安装器，卸载用 `$at-uninstall` 逐项核验两个服务。
 
+## 推荐的开源科研工具
+
+AgentTeam4Science 推荐按需为 Codex 安装以下两个工具。它们独立于 `python install.py` 提供的技能和 MCP 服务。
+
+| 工具 | 在论文调研中的用途 |
+| --- | --- |
+| [Co-Researcher](https://github.com/poemswe/co-researcher) | 从 OpenAlex、arXiv 等来源检索论文，记录筛选依据，并核对引文和支撑结论的原文摘录。 |
+| [Docling MCP](https://github.com/docling-project/docling-mcp) | 在本机将论文 PDF 转成 Markdown 或结构化文档，提取表格，供论文精读和制作阅读报告使用。 |
+
+本地安装文件、Python 环境和模型缓存可放在仓库根目录的 `third-party-tools/` 下，Git 会忽略该目录。Docling 首次本地转换需要下载模型。
+
 ## 角色通讯
 
 工程师送验后，验收人开工即可看到需求群中的定向提醒。验收通过后核销；退回时将原因和证据路径发给工程师。每名接收者有自己的待办状态。直接双击 [HTML 入口](chat-visual/index.html) 可选择项目目录。通过 [本机服务](chat-visual/serve.py) 启动还可切换项目并自动刷新。
