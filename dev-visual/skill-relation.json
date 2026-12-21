@@ -44,6 +44,13 @@
       "next": []
     },
     {
+      "name": "at-load-memory",
+      "description": "在新对话中只读加载 AT 角色档案、短期记忆和工作区需求，以该角色回答问题。适合恢复上下文、询问进度或讨论决策，无需开工。",
+      "document": "at-load-memory/SKILL.md",
+      "category": "成员个人技能",
+      "next": []
+    },
+    {
       "name": "at-work",
       "description": "让角色开工时收齐定向提醒，按清单验收、返工或交付自有需求，收尾结算消息、更新记忆并逐项终检。",
       "document": "at-work/SKILL.md",

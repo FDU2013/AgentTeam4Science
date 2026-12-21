@@ -12,7 +12,7 @@
 | 4 · 网页 | 项目选择与切换、双栏检索、参照比较、预览与人工复核、本机授权 | 浏览器能够读写同一科研库，版本和资源边界生效 |
 | 5 · 精读 | 管理和阅读双技能、出处模板及人工复核流程 | 一篇真实论文从原文走到有证据的比较和复核记录 |
 | 6 · 记忆与流程 | 五槽位交接记忆，初始化、送验、验收和发布流程移除个人库与 Obsidian 依赖 | 新建项目无需配置个人库，角色记忆与发布快照正常工作 |
-| 7 · 分发 | 17 项技能、9 个手册分类、四项服务与五个桌面快捷方式 | 临时宿主安装、卸载与 Windows 冷启动回归通过 |
+| 7 · 分发 | 18 项技能、9 个手册分类、四项服务与五个桌面快捷方式 | 临时宿主安装、卸载与 Windows 冷启动回归通过 |
 
 ## 入口与写入规则
 
@@ -36,10 +36,10 @@ Agent 使用 `agent-team-science`。在包含 `AT.json` 的项目或角色子目
 | AC-M03 | 同一幂等键只建一条论文。PDF、Markdown、带图 HTML、出处表、比较关系、运行及结果表可经 MCP 追溯。 | `test_reading_runs_graph_and_recycle` |
 | AC-M04 | 网页租约、旧条目或关系图 revision、区块锁、不同 PDF 替换均返回对应结果。 | `test_web_lease_protection_and_revision`、`test_reading_runs_graph_and_recycle` |
 | AC-M05 | 人工动作和字段受保护。真实 Codex 会话调用预检、软删和恢复；现有 CLI 与网页回归仍通过。 | `test_discovery_and_boundaries`、`test_real_codex_tool_call`、`test_science.py` |
-| AC-M06 | 临时 Codex 配置迁移通讯旧标记，注册双服务，保留用户自管的同名服务；原工作区逐名核验 17 个技能。 | `test_mcp_install.py`、`test_chat_install.py`、`test_uninstall.py` |
+| AC-M06 | 临时 Codex 配置迁移通讯旧标记，注册双服务，保留用户自管的同名服务；原工作区逐名核验 18 个技能。 | `test_mcp_install.py`、`test_chat_install.py`、`test_uninstall.py` |
 | AC-M07 | Antigravity 合并双 MCP、保存备份，在配置损坏或存在第三方条目时保留原文件或对应条目。独立 runner 使用隔离的会话快照夹具核验注销。 | `test_custom_config_foreign_invalid_and_export`、`test_concurrent_registration` |
 | AC-M08 | 按两端的真实启动配置分别启动服务，读写共享条目。分别卸载任一端后，另一端的科研和通讯服务仍可调用。 | `test_legacy_migration_and_two_independent_uninstalls` |
-| AC-M09 | Codex 发现已安装的两个科研技能；精读材料经已安装的科研 MCP 归档，在 Edge 中复核并生成 `human:web` 审计。手册索引覆盖全部 17 项。 | `test_real_codex_tool_call`、`test_review_from_installed_mcp`、手册测试 |
+| AC-M09 | Codex 发现已安装的两个科研技能；精读材料经已安装的科研 MCP 归档，在 Edge 中复核并生成 `human:web` 审计。手册索引覆盖全部 18 项。 | `test_real_codex_tool_call`、`test_review_from_installed_mcp`、手册测试 |
 | AC-M10 | 内联 Markdown、HTML 和 CSV 通过 SHA-256 巡检；混合批次失败时回滚。无实验表的论文通过网页预览与复核。 | `test_inline_assets_paging_and_resources`、`test_review_from_installed_mcp` |
 | AC-M11 | 工具与 Resources 均可分页读取。跨页 UTF-8 和带引号换行的 CSV 保持完整；两项目的同号条目各自独立，切换 roots 后旧 URI 受限。 | `test_inline_assets_paging_and_resources` |
 | AC-M12 | 在 106 条记录上组合筛选，52 个命中按稳定次序翻页。检查两端的缺装、一致和错配状态，显式选中的健康副本可继续使用。 | `test_query_filters_and_cursor`、`test_multi_host_health`、`test_http_contract` |
@@ -64,7 +64,7 @@ Agent 使用 `agent-team-science`。在包含 `AT.json` 的项目或角色子目
 | AC-10 回滚和回收站 | 注入写盘错误、在发布条目和历史之间终止独立进程。复读恢复、重试幂等；软删预检、恢复关系、保留外部原件，旧修订不能覆盖恢复后的条目。 | `test_interrupted_commit_and_retry`、`test_graph_runs_trash` |
 | AC-11 静态预览与授权 | Edge 显示资源包的本地图片与 CSS；外部修改托管正本后刷新，脚本标记未执行。Windows 测试解析真实 .lnk，在本机签名批准后运行无害脚本，文件或参数变化后重新要求授权。 | `test_review_from_installed_mcp`、`test_local_launch_approval` |
 | AC-12 版本门禁 | 未安装时允许网页独立使用；已安装版本错配返回 HTTP 409，界面只读，同步后免重启恢复。 | `test_http_contract`、`test_review_from_installed_mcp` |
-| AC-13 集成回归 | 17 个现行技能；移除旧个人库与历史迁移分支。临时桌面生成五个快捷方式并通过重复启动、端口冲突和停止测试。 | 仓库根 `tests/`、手册测试及 Board 测试和构建 |
+| AC-13 集成回归 | 18 个现行技能；移除旧个人库与历史迁移分支。临时桌面生成五个快捷方式并通过重复启动、端口冲突和停止测试。 | 仓库根 `tests/`、手册测试及 Board 测试和构建 |
 
 真实论文验收抽查了 Transformer 论文 PDF 第 8 页表 2 的四个 BLEU 数值。base 的英德、英法结果为 27.3、38.1，big 为 28.4、41.8。无实验表路径使用 Perelman 关于 Ricci 流熵的理论论文。PDF 与实验项目放在临时目录，测试套件默认使用离线夹具。[Transformer 原文](https://arxiv.org/abs/1706.03762) · [Ricci 流论文原文](https://arxiv.org/abs/math/0211159)
 

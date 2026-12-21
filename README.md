@@ -6,7 +6,7 @@ AgentTeam4Science 面向计算机科学研究。本仓库 fork 自 [main-frame-z
 
 科研管理工具的实施与验收说明见[ScienceManager 实施与验收](docs/science-manager/implementation-plan.md)。
 
-## 在 Windows 上获取 17 个技能、两个 MCP 和四个看板
+## 在 Windows 上获取 18 个技能、两个 MCP 和四个看板
 
 准备好 Git 和 Python 3.11 或更新版本，在 PowerShell 中克隆仓库并为 Codex 安装技能。项目看板另需 Node.js 22.12 或更新版本和 npm，首次启动会联网下载依赖并构建页面。单独浏览技能手册只需 Python。
 
@@ -30,7 +30,7 @@ python install.py
 
 ## 为当前宿主安装 MCP
 
-`python install.py --host codex` 安装 17 个技能，登记角色通讯 `agent-team-chat` 和科研管理 `agent-team-science`。`python install.py --host antigravity` 将技能安装到 `~/.gemini/config/skills`，把两个服务合并到 `~/.gemini/config/mcp_config.json`。可用 `ANTIGRAVITY_CONFIG_HOME` 或 `--dest`、`--mcp-config` 指定 Antigravity 安装位置。两个宿主分别维护安装记录，可以同时使用同一项目。
+`python install.py --host codex` 安装 18 个技能，登记角色通讯 `agent-team-chat` 和科研管理 `agent-team-science`。`python install.py --host antigravity` 将技能安装到 `~/.gemini/config/skills`，把两个服务合并到 `~/.gemini/config/mcp_config.json`。可用 `ANTIGRAVITY_CONFIG_HOME` 或 `--dest`、`--mcp-config` 指定 Antigravity 安装位置。两个宿主分别维护安装记录，可以同时使用同一项目。
 
 省略 `--host` 时，安装器根据目标目录、宿主环境判定；普通终端默认 Codex，自定义的未知技能目录只安装技能。缺少 Codex CLI 时输出可复制的配置。仅装技能用 `--no-mcp`，其他宿主可用 `python install.py --dest "<技能目录>" --print-mcp-config` 输出 JSON。追加 `--mcp-servers science` 可只选择科研服务。升级在原位置重跑安装器，卸载用 `$at-uninstall` 逐项核验两个服务。
 
@@ -57,13 +57,17 @@ PDF、精读文档和数据表归档在项目 `public/science/`，团队仓库�
 
 ## 角色工作记忆
 
+在已有 AT 项目的新对话中输入 `$at-load-memory 项目负责人`，即可听取当前进度简报。也可直接提问，例如 `$at-load-memory 项目负责人 本轮还有哪些需求待验收？`。后续可继续以该角色的视角讨论，不会自动领取需求、收发消息或写回记忆。
+
+技能读取所选角色的 `Agent.md` 和 `Memory.md`。项目负责人自动查看全员的新需求、处理中和待验收事项，其他角色只读取本人的工作区。追问某项需求时可在相同范围内核对详情和归档历史。需要开工时再调用 `$at-work`。
+
 每个角色的 `Memory.md` 最多 6,656 个 UTF-8 字节，包含角色概况、活跃需求、当前焦点、生效决定、风险与依赖五个槽位。通过 `$at-manage-memory` 更新，内容和结构化状态一起提交到角色 Git 仓库。[工作记忆接口](skills/at-init-team/references/memory.md)
 
 ## 从 Agent 卸载
 
 在 Codex 或 Antigravity 输入 `$at-uninstall`，在 DeepSeek Harness 输入 `/at-uninstall`。若要将这套技能安装到 Harness 私有用户目录，可用 `python install.py --dest "$env:USERPROFILE\.dsh\skills"`；自定义 DSH_HOME 时改用其 skills 子目录。
 
-卸载默认只处理当前宿主。Agent 会先列出全部 17 项，解除实际注册入口，最后注销卸载技能自身，再逐名报告原宿主清单的查询结果。下载的 Git 仓库、项目和看板运行资源可继续保留。重新安装时运行原安装命令。
+卸载默认只处理当前宿主。Agent 会先列出全部 18 项，解除实际注册入口，最后注销卸载技能自身，再逐名报告原宿主清单的查询结果。下载的 Git 仓库、项目和看板运行资源可继续保留。重新安装时运行原安装命令。
 
 ## 从空目录开始
 
@@ -91,6 +95,7 @@ PDF、精读文档和数据表归档在项目 `public/science/`，团队仓库�
 | [`$at-add-worklist`](skills/at-add-worklist/SKILL.md) | 为一个或多个角色建立有目标、版本和验收条件的需求 | 工作项已明确，可以直接分派 |
 | [`$at-receive-message`](skills/at-receive-message/SKILL.md) | 按页收齐角色的未处理消息，列出需求、行动及阻塞 | 开工、查询待我验收或待返工事项 |
 | [`$at-reply-message`](skills/at-reply-message/SKILL.md) | 逐人核销、保留受阻待办，按需求定向外发 | 送验、退回、改派、协作反馈 |
+| [`$at-load-memory`](skills/at-load-memory/SKILL.md) | 只读加载角色档案、短期记忆和工作区需求，以该角色回答问题 | 在新对话中恢复角色身份、咨询进度或讨论决策 |
 | [`$at-work`](skills/at-work/SKILL.md) | 收齐提醒、列编号清单，逐项验收或交付，结算消息并终检 | 角色开始或继续本轮工作 |
 | [`$at-manage-workspace`](skills/at-manage-workspace/SKILL.md) | 查询需求，追加阻塞说明，修订验收条件或记录状态流转 | 已有任务需要维护 |
 | [`$at-review-work`](skills/at-review-work/SKILL.md) | 按有效验收条件检查实际交付，归档或记录退回原因 | 需求进入待验收 |

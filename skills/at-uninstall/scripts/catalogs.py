@@ -11,7 +11,7 @@ import time
 
 NAMES = (
     "at-init-team", "at-add-team-member", "at-update-team-member", "at-help",
-    "at-team-discuss", "at-add-worklist", "at-work", "at-manage-workspace",
+    "at-team-discuss", "at-add-worklist", "at-load-memory", "at-work", "at-manage-workspace",
     "at-review-work", "at-manage-memory", "at-science-manager", "at-read-paper", "at-publish",
     "at-receive-message", "at-reply-message", "at-start-board", "at-uninstall",
 )

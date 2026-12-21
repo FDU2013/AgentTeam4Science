@@ -11,7 +11,8 @@ description: 列出 Agent Team 全系列技能，并根据当前目录、登记�
 
 先按返回的 `catalog` 输出完整技能表，列出调用名、具体用途和典型使用时机。然后只给一个首选动作，写出判断依据、相关角色或需求以及一条可复制的调用示例。帮助请求到推荐为止。
 
-- 角色目录若有未处理消息，优先推荐 `$at-work`；单纯查看收件用 `$at-receive-message`，核销和发送提醒用 `$at-reply-message`。项目总数按接收者计数，返回 warnings 时说明统计覆盖范围。
+- 用户希望恢复角色身份、咨询进度或讨论决策时，推荐 `$at-load-memory 项目负责人`，按需换成指定角色。即使有待办也只读问答。
+- 用户准备开工且角色目录有未处理消息时，优先推荐 `$at-work`；单纯查看收件用 `$at-receive-message`，核销和发送提醒用 `$at-reply-message`。项目总数按接收者计数，返回 warnings 时说明统计覆盖范围。
 - 用户泛问下一步时采用 `recommendation`，从 `tasks` 补充同一优先级可处理的任务、标题和编号。项目根优先待验收、其次处理中、最后新需求。角色目录按验收人或执行人筛选，避免让其他角色代办。
 - 用户已说明目的时优先匹配目的。已有明确工作项和分工用 `$at-add-worklist`；需要多人讨论取舍用 `$at-team-discuss`；修改验收条件、记录阻塞用 `$at-manage-workspace`；迭代长期职责用 `$at-update-team-member`。
 - 交接角色的五槽位工作记忆用 `$at-manage-memory`，管理科研资产用 `$at-science-manager`，精读论文用 `$at-read-paper`，查看团队全局进度用 `$at-start-board`。若某个任务已记录阻塞且用户希望继续执行，先了解恢复所需输入。

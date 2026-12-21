@@ -86,6 +86,7 @@ def install(dest):
         if (target / OWNER).read_bytes() != manifest_bytes:
             replace(target / OWNER, manifest_bytes)
         print(target)
+    return len(plans)
 
 
 if __name__ == "__main__":
@@ -120,9 +121,9 @@ if __name__ == "__main__":
             )
             lock_name = f".agentteam-skills-{hashlib.sha256(str(dest).encode()).hexdigest()[:12]}.lock"
             with registration.locked(lock_dir, lock_name):
-                install(dest)
+                installed = install(dest)
             if not args.no_mcp and host == "codex" and not shutil.which("codex"):
-                print("17 项技能已安装。未找到 codex CLI，MCP 尚未注册。可在宿主中使用以下配置。", file=sys.stderr)
+                print(f"{installed} 项技能已安装。未找到 codex CLI，MCP 尚未注册。可在宿主中使用以下配置。", file=sys.stderr)
                 print(json.dumps({"mcpServers": registration.configs(dest, names)}, ensure_ascii=False, indent=2))
             elif not args.no_mcp and host in ("codex", "antigravity"):
                 states = registration.manage(host, "install", dest=dest, names=names, mcp_config=args.mcp_config)

@@ -31,7 +31,9 @@ class OfflineInstall(unittest.TestCase):
             args = [str(python), "-B", str(ROOT / "install.py")]
             result = subprocess.run(args, env=env, capture_output=True, encoding="utf-8", check=True)
             self.assertIn("MCP 尚未注册", result.stderr)
-            self.assertEqual(len(list((base / "home/skills").glob("at-*/SKILL.md"))), 17)
+            installed = {p.parent.name for p in (base / "home/skills").glob("at-*/SKILL.md")}
+            self.assertEqual(installed, {p.parent.name for p in (ROOT / "skills").glob("at-*/SKILL.md")})
+            self.assertIn(f"{len(installed)} 项技能已安装", result.stderr)
             config = subprocess.check_output([*args, "--print-mcp-config"], env=env, encoding="utf-8")
             spec = json.loads(config)["mcpServers"]["agent-team-chat"]
             self.assertFalse(Path(spec["command"]).is_relative_to(base / "venv"))

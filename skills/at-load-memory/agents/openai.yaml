@@ -1,0 +1,4 @@
+interface:
+  display_name: "AT_load_memory"
+  short_description: "只读加载角色档案、短期记忆和工作区需求，以该角色的身份回答问题。"
+  default_prompt: "请用 $at-load-memory 加载项目负责人的记忆，简报全队进度，并以负责人身份回答我的问题。"

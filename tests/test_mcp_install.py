@@ -81,7 +81,8 @@ class HostLifecycle(unittest.TestCase):
 
         info = run("prepare", "--host", host, "--cwd", str(self.cwd), "--session", "test")
         runner = Path(info["runner"])
-        self.assertEqual(len(info["names"]), 17)
+        skills = {p.parent.name for p in (REPO / "skills").glob("at-*/SKILL.md")}
+        self.assertCountEqual(info["names"], skills)
 
         def observe(action, ok=True):
             if host == "codex":
@@ -95,7 +96,7 @@ class HostLifecycle(unittest.TestCase):
             return run(action, "--snapshot", str(snapshot), ok=ok)
 
         info = observe("inventory")
-        self.assertEqual(len(info["entries"]), 17)
+        self.assertCountEqual([e["name"] for e in info["entries"]], skills)
         self.assertEqual(info["mcp_servers"], {n: "foreign" if n in foreign else "owned" for n in NAMES})
         info = run("apply")
         info = observe("verify", ok=False)

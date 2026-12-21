@@ -84,12 +84,13 @@ class BoardInstallation(unittest.TestCase):
 
     def test_installed_runtime_is_complete_and_repeatable(self):
         self.install()
-        self.assertEqual(len(list(self.dest.glob("at-*/SKILL.md"))), 17)
+        expected = {p.parent.name for p in (self.source / "skills").glob("at-*/SKILL.md")}
+        self.assertEqual({p.parent.name for p in self.dest.glob("at-*/SKILL.md")}, expected)
         manifest = json.loads((self.skill / ".agentteam-install.json").read_text(encoding="utf-8"))
         self.assertEqual(Path(manifest["source_root"]), self.source)
         cli = self.dest / "at-init-team/scripts/at.py"
         output = subprocess.check_output([sys.executable, "-B", str(cli), "help", "--root", str(self.base)])
-        self.assertEqual(len(json.loads(output)["result"]["catalog"]), 17)
+        self.assertEqual({s["name"] for s in json.loads(output)["result"]["catalog"]}, expected)
         self.assertTrue((self.board / "package-lock.json").is_file())
         self.assertTrue((self.board / "src/App.vue").is_file())
         self.assertTrue((self.board / "server/start.mjs").is_file())

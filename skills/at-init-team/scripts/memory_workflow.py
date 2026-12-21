@@ -41,6 +41,21 @@ def memory_view(root, data, role, *, view=None, if_none_match=None):
     return result
 
 
+def agent_view(base, known_agent=None):
+    agent_path = inside(base, "Agent.md")
+    require(agent_path.is_file() and agent_path.resolve() == agent_path, f"找不到角色档案 {agent_path}")
+    agent_raw = agent_path.read_bytes()
+    agent_sha = digest(agent_raw)
+    if known_agent is not None:
+        require(isinstance(known_agent, str) and known_agent.strip(), "agent_sha256 应为非空哈希")
+    agent = {"path": str(agent_path), "sha256": agent_sha}
+    if known_agent == agent_sha:
+        agent["unchanged"] = True
+    else:
+        agent["content"] = agent_raw.decode("utf-8-sig")
+    return agent
+
+
 def work_context(root, data, request, start):
     current = context_role(root, data, start)
     identity = request.get("role", current)
@@ -49,18 +64,7 @@ def work_context(root, data, request, start):
     require(not current or role["name"] == current,
             f"当前处于 {current} 目录，不能代办 {role['name']} 的工作，请切换到项目根或目标角色目录")
     base = role_dir(root, role)
-    agent_path = inside(base, "Agent.md")
-    require(agent_path.is_file() and agent_path.resolve() == agent_path, f"找不到角色档案 {agent_path}")
-    agent_raw = agent_path.read_bytes()
-    agent_sha = digest(agent_raw)
-    known_agent = request.get("agent_sha256")
-    if known_agent is not None:
-        require(isinstance(known_agent, str) and known_agent.strip(), "agent_sha256 应为非空哈希")
-    agent = {"path": str(agent_path), "sha256": agent_sha}
-    if known_agent == agent_sha:
-        agent["unchanged"] = True
-    else:
-        agent["content"] = agent_raw.decode("utf-8-sig")
+    agent = agent_view(base, request.get("agent_sha256"))
     mem = memory_view(root, data, role, view="handoff", if_none_match=request.get("memory_sha256"))
     skills_dir = inside(base, ".agent")
     personal_skills = sorted(p.relative_to(base).as_posix() for p in skills_dir.rglob("*")
